@@ -100,7 +100,7 @@ NTFY_ENABLED=true NTFY_URL=http://10.255.255.1:2586/t NTFY_TOKEN=tk_fakefaketoke
   bash run/send-push-message "title" "message" start
 check "push returns at once" 1 $((SECONDS - start <= 1))
 command sleep 1
-check "token not on any command line" 0 "$(ps -eo args | grep -c '[t]k_fakefaketoken' || true)"
+check "token not on any command line" 0 "$(pgrep -fc tk_fakefaketoken || true)"
 for _ in $(seq 1 15); do grep -q "ntfy message failed" "$LOG_FILE" && break; command sleep 1; done
 check "push failure logged" "ntfy message failed (HTTP 000)." "$(grep -o 'ntfy message failed.*' "$LOG_FILE")"
 
