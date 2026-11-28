@@ -20,3 +20,8 @@ jobs:
         run: |
           cd "${GITHUB_WORKSPACE}"
           bash tests/fork/run.sh
+      - name: Run web login tests
+        shell: bash
+        run: |
+          cd "${GITHUB_WORKSPACE}"
+          sudo bash tests/fork/web-login-ci.sh

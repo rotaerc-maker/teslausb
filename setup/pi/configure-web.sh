@@ -31,8 +31,8 @@ mkdir -p /var/www/html/TeslaCam
 cp -rf "$SOURCE_DIR/teslausb-www/teslausb.nginx" /etc/nginx/sites-available
 ln -sf /etc/nginx/sites-available/teslausb.nginx /etc/nginx/sites-enabled/default
 
-# Login from WEB_USERNAME/WEB_PASSWORD. Without both, the UI listens on
-# 127.0.0.1 only. Run /root/bin/web-login later to change it without setup.
+# Login from WEB_USERNAME/WEB_PASSWORD; without both, no login (as upstream).
+# Run /root/bin/web-login later to change it without a setup run.
 copy_script run/web-login /root/bin
 if ! weblogin=$(/root/bin/web-login)
 then

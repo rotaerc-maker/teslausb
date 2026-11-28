@@ -21,4 +21,5 @@ shellcheck --exclude=SC1091 \
            ./run/waitforidle \
            ./run/web-login \
            ./setup/pi/configure-web.sh \
-           ./tests/fork/run.sh
+           ./tests/fork/run.sh \
+           ./tests/fork/web-login-ci.sh

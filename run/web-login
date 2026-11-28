@@ -2,7 +2,7 @@
 #
 # Apply the web UI login from WEB_USERNAME and WEB_PASSWORD in
 # /root/teslausb_setup_variables.conf, without a full setup run.
-# Without both, the web UI listens on 127.0.0.1 only.
+# Without both, the web UI has no login (as upstream).
 #
 # Usage: sudo /root/bin/web-login
 
@@ -69,10 +69,11 @@ EOF
 else
   rm -f "$pwfile"
   cat > "$conf" << EOF
-listen 127.0.0.1:80 default_server;
+listen 80 default_server;
+listen [::]:80 default_server;
 auth_basic off;
 EOF
-  state="WARNING: web UI is off (only on 127.0.0.1) until WEB_USERNAME and WEB_PASSWORD are set"
+  state="web login off (set WEB_USERNAME and WEB_PASSWORD to turn it on)"
 fi
 
 if ! nginx -t -q
