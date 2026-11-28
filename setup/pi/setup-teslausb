@@ -724,6 +724,11 @@ function diagnose {
       echo "WARNING: using $REPO/$BRANCH"
     fi
 
+    if grep -qs '127.0.0.1' /etc/nginx/teslausb-web.conf
+    then
+      echo "WARNING: web UI is off (only on 127.0.0.1) until WEB_USERNAME and WEB_PASSWORD are set"
+    fi
+
     if [ -x /root/bin/archive-filter ]
     then
       echo "Custom archive filter is in use"

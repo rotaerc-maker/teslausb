@@ -1,10 +1,10 @@
 server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
+    # listen and login, written by /root/bin/web-login
+    include /etc/nginx/teslausb-web.conf;
 
     root /var/www/html;
 
-    index index.html
+    index index.html;
 
     server_name _;
 
@@ -13,13 +13,9 @@ server {
 
     location / {
         try_files $uri $uri/ =404;
-        auth_basic off;
-        auth_basic_user_file /etc/nginx/.htpasswd;
     }
 
     location /cgi-bin/ {
-         auth_basic off;
-         auth_basic_user_file /etc/nginx/.htpasswd;
          gzip off;
          root /var/www/html;
          fastcgi_pass  unix:/var/run/fcgiwrap.socket;
@@ -28,8 +24,6 @@ server {
          fastcgi_max_temp_file_size 0;
     }
     location /TeslaCam/ {
-         auth_basic off;
-         auth_basic_user_file /etc/nginx/.htpasswd;
          root /var/www/html;
          fancyindex on;
          fancyindex_css_href /fancyindex.css;

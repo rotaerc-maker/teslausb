@@ -85,6 +85,17 @@ then
   [[ -n "${MUSIC_SHARE_NAME:-}" && -f /backingfiles/music_disk.bin ]] && export MUSIC_ARCHIVE_MOUNT=/mnt/musicarchive
 fi
 
+# RECHECK: this cycle is a periodic re-check (ARCHIVE_RECHECK_MINUTES), not
+#   an arrival. It never disconnects the drive from the car.
+# SETTLE_CHECK: the re-check's snapshot was kept, so files the car may still
+#   be writing must be held back (hold_unsettled_files).
+# RECHECK_SOON: files from an event were held back, so re-check in 5 minutes.
+# BOOT_CYCLE: the first cycle after boot, which already cleaned.
+RECHECK=false
+SETTLE_CHECK=false
+RECHECK_SOON=false
+BOOT_CYCLE=false
+
 function timestamp () {
   local prefix=${1:-}
   while IFS= read -r line
@@ -228,6 +239,19 @@ function unmount_music_file () {
 
 function wait_for_archive_to_be_unreachable () {
   log "Waiting for archive to be unreachable..."
+  RECHECK=false
+  local minutes=${ARCHIVE_RECHECK_MINUTES:-0}
+  if [ "$RECHECK_SOON" = true ] && (( minutes > 5 ))
+  then
+    minutes=5
+  fi
+  RECHECK_SOON=false
+  local now deadline=0
+  if (( minutes > 0 ))
+  then
+    read -r -d . now < /proc/uptime
+    deadline=$((now + minutes * 60))
+  fi
   while true
     do
       if ! retry archive_is_reachable
@@ -240,6 +264,16 @@ function wait_for_archive_to_be_unreachable () {
         log "Simulating archive being unreachable."
         rm /tmp/archive_is_unreachable
         break
+      fi
+      if (( deadline > 0 ))
+      then
+        read -r -d . now < /proc/uptime
+        if (( now >= deadline ))
+        then
+          log "Periodic re-check after $minutes minutes."
+          RECHECK=true
+          break
+        fi
       fi
       sleep 1
   done
@@ -335,6 +369,44 @@ function prunefile {
   mv /tmp/prune_tmp.$$ "$1"
 }
 
+# On a periodic re-check the car may still be writing some files, and a file
+# is marked archived by its path only, so a partial copy would never be
+# replaced. Hold back files that are new or changed since the previous
+# snapshot. They go up on a later run, once two snapshots agree on them.
+function hold_unsettled_files () {
+  local -r list="$1"
+  local -a tocs
+  local prev=/dev/null
+  mapfile -t tocs < <(find /backingfiles/snapshots -maxdepth 2 -name snap.bin.toc | sort | tail -n 2)
+  if [ "${#tocs[@]}" -eq 0 ]
+  then
+    return 0
+  elif [ "${#tocs[@]}" -eq 2 ]
+  then
+    prev=${tocs[0]}
+  fi
+  # toc lines are "size path", with paths relative to the snapshot's root.
+  # Map them to the link names in /mutable/TeslaCam that the list uses.
+  comm -1 -3 <(sort "$prev") <(sort "${tocs[-1]}") | awk '{
+    p = substr($0, index($0, " ") + 1); n = p; sub(/.*\//, "", n)
+    if (p ~ /^TeslaCam\/(RecentClips|SavedClips|SentryClips)\//) print "RecentClips/" substr(n, 1, 10) "/" n
+    if (p ~ /^TeslaCam\/(SavedClips|SentryClips)\//) print substr(p, 10)
+    else if (p ~ /^TeslaTrackMode\//) print p
+  }' | sort -u > /tmp/unsettled_files
+  sortfile "$list"
+  comm -1 -2 "$list" /tmp/unsettled_files > /tmp/held_files
+  prunefile "$list" /tmp/held_files
+  local -r held=$(wc -l < /tmp/held_files)
+  if [ "$held" -gt 0 ]
+  then
+    log "Holding back $held file(s) the car may still be writing."
+    if grep -qv '^RecentClips/' /tmp/held_files
+    then
+      RECHECK_SOON=true
+    fi
+  fi
+}
+
 function intersect {
   sortfile "$1"
   sortfile "$2"
@@ -342,23 +414,92 @@ function intersect {
   mv /tmp/prune_tmp.$$ "$1"
 }
 
+function newest_snapshot_toc () {
+  find /backingfiles/snapshots -maxdepth 2 -name snap.bin.toc 2> /dev/null | sort | tail -n 1
+}
+
+# The car's free space, read from a snapshot so the live drive stays with the car.
+function cam_free_bytes_in_snapshot () {
+  local s
+  s=$(timeout 20 stat --file-system --format='%f %S' "$(dirname "$1")/mnt/.") || return 1
+  echo $(( ${s% *} * ${s#* } ))
+}
+
+# Same signal as waitforidle: bytes the USB gadget wrote, over 20 seconds.
+function car_is_recording () {
+  local pid before after
+  pid=$(pgrep -o -x file-storage) || return 1
+  before=$(awk '/^write_bytes/ {print $2}' "/proc/$pid/io") || return 1
+  sleep 20
+  after=$(awk '/^write_bytes/ {print $2}' "/proc/$pid/io") || return 1
+  (( after - before > 10000000 ))
+}
+
+readonly FREE_CRITICAL=10000000000
+
+# The clean after an archive disconnects the drive from the car, so it runs
+# only when it is needed: when space is low, or on an arrival when the car
+# isn't writing. When the gate can't tell, it cleans, as upstream does.
+function cam_clean_wanted () {
+  local toc free last now
+  toc=$(newest_snapshot_toc)
+  if [ -z "$toc" ]
+  then
+    log "no snapshot to read free space from, cleaning"
+    return 0
+  fi
+  if [ "$toc" = "$(cat /tmp/last_clean_snapshot 2> /dev/null)" ]
+  then
+    log "no new snapshot since the last clean, skipping clean"
+    return 1
+  fi
+  if ! free=$(cam_free_bytes_in_snapshot "$toc")
+  then
+    log "free space unknown, cleaning"
+    return 0
+  fi
+  if (( free < FREE_CRITICAL ))
+  then
+    log "only $((free / 1000000)) MB free, cleaning"
+    return 0
+  fi
+  if [ "$RECHECK" = true ]
+  then
+    log "periodic re-check with $((free / 1000000)) MB free, skipping clean"
+    return 1
+  fi
+  if [ "$BOOT_CYCLE" = true ]
+  then
+    log "cleaned at boot, $((free / 1000000)) MB free, skipping clean"
+    return 1
+  fi
+  if car_is_recording
+  then
+    log "car is recording, skipping clean"
+    return 1
+  fi
+  if [ -e /tmp/last_clean_time ]
+  then
+    read -r -d . last < /tmp/last_clean_time
+    read -r -d . now < /proc/uptime
+    if (( (now - last) < 300 ))
+    then
+      log "skipping cleaning cam mount"
+      return 1
+    fi
+  fi
+  return 0
+}
+
 function clean_cam_mount {
 
   local mode="${1:-}"
 
+  # Only a freespace clean counts for the gate: the boot clean frees no space.
   if [ "$mode" = "freespace" ]
   then
-    if [ -e /tmp/last_clean_time ]
-    then
-      read -r -d . last < /tmp/last_clean_time
-      read -r -d . now < /proc/uptime
-      if (( (now - last) < 300 ))
-      then
-        log "skipping cleaning cam mount"
-        return
-      fi
-    fi
     cat /proc/uptime > /tmp/last_clean_time
+    newest_snapshot_toc > /tmp/last_clean_snapshot
   fi
 
   log "cleaning cam mount"
@@ -502,6 +643,11 @@ function archive_teslacam_clips () {
   # apply custom removals/additions
   filterfile "${sentrylist}"
 
+  if [ "$RECHECK" = true ] && [ "$SETTLE_CHECK" = true ]
+  then
+    hold_unsettled_files "${sentrylist}"
+  fi
+
   local -r sentry_count=$(grep -c -v TeslaTrackMode "$sentrylist")
   local -r trackmode_count=$(grep -c TeslaTrackMode "$sentrylist")
   local -r ignore_count=$(wc -l < "$ignorelist")
@@ -615,6 +761,8 @@ function archive_teslacam_clips () {
     local -r delta=$((end_ts - start_ts))
     message+=" in $(convert_seconds_to_nice_time $delta)"
     /root/bin/send-push-message "$NOTIFICATION_TITLE:" "${message}" finish
+    # post-archive temperature message: only after arrival cycles with files
+    [ "$RECHECK" = true ] || touch /tmp/flag_post_archive
 
     if [ -e /tmp/archive-error.log ]
     then
@@ -630,7 +778,10 @@ function archive_teslacam_clips () {
   then
     if [ "$archive_success" = "true" ]
     then
-      clean_cam_mount freespace
+      if cam_clean_wanted
+      then
+        clean_cam_mount freespace
+      fi
     else
       log "Skipping cleaning step after archive error"
     fi
@@ -675,7 +826,10 @@ function archive_clips () {
     log "Archiving failed."
   fi
 
-  if timeout 5 [ -d "${MUSIC_ARCHIVE_MOUNT:-}" -a -d "$MUSIC_MOUNT" ]
+  if [ "$RECHECK" = true ]
+  then
+    log "Periodic re-check, skipping music sync"
+  elif timeout 5 [ -d "${MUSIC_ARCHIVE_MOUNT:-}" -a -d "$MUSIC_MOUNT" ]
   then
     log "Copying music..."
     if copy_music_files
@@ -688,7 +842,6 @@ function archive_clips () {
     log "Music archive not configured or unreachable"
   fi
 
-  touch /tmp/flag_post_archive  #Set post-archive flag for optional temperature logging
   /root/bin/disconnect-archive.sh
 }
 
@@ -869,7 +1022,9 @@ then
 
   /root/bin/awake_start || true
 
+  BOOT_CYCLE=true
   archive_clips
+  BOOT_CYCLE=false
 
   /root/bin/awake_stop || true
 
@@ -882,27 +1037,42 @@ fi
 
 while true
 do
-  slowblink
+  if [ "$RECHECK" = true ]
+  then
+    # The archive stayed reachable: no keep-awake, no wait for the car.
+    fastblink
+  else
+    slowblink
 
-  wait_for_archive_to_be_reachable
+    wait_for_archive_to_be_reachable
 
-  fastblink
+    fastblink
 
-  set_time
+    set_time
 
-  /root/bin/awake_start || true
+    /root/bin/awake_start || true
 
-  sleep "${ARCHIVE_DELAY:-20}"
+    sleep "${ARCHIVE_DELAY:-20}"
+  fi
 
   # take a snapshot before archive_clips starts deleting files
+  SETTLE_CHECK=false
   if has_cam_disk
   then
+    toc_before=$(newest_snapshot_toc)
     /root/bin/make_snapshot.sh
+    if [ "$(newest_snapshot_toc)" != "$toc_before" ]
+    then
+      SETTLE_CHECK=true
+    fi
   fi
 
   archive_clips
 
-  /root/bin/awake_stop || true
+  if [ "$RECHECK" != true ]
+  then
+    /root/bin/awake_stop || true
+  fi
 
   doubleblink
 

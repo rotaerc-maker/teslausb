@@ -1,0 +1,90 @@
+#!/bin/bash -eu
+#
+# Apply the web UI login from WEB_USERNAME and WEB_PASSWORD in
+# /root/teslausb_setup_variables.conf, without a full setup run.
+# Without both, the web UI listens on 127.0.0.1 only.
+#
+# Usage: sudo /root/bin/web-login
+
+if [ "$(id -u)" != 0 ]
+then
+  echo "web-login must run as root"
+  exit 1
+fi
+
+set +u
+# shellcheck disable=SC1091
+source /root/teslausb_setup_variables.conf
+set -u
+
+readonly conf=/etc/nginx/teslausb-web.conf
+readonly pwfile=/etc/nginx/.htpasswd
+
+if [[ ",$(findmnt -no OPTIONS /)," == *,ro,* ]]
+then
+  mount / -o remount,rw
+  trap 'mount / -o remount,ro || echo "reboot to make / read-only again"' EXIT
+fi
+
+function restore () {
+  for f in "$conf" "$pwfile"
+  do
+    if [ -e "$f.bak" ]
+    then
+      mv -f "$f.bak" "$f"
+    else
+      rm -f "$f"
+    fi
+  done
+}
+
+for f in "$conf" "$pwfile"
+do
+  if [ -e "$f" ]
+  then
+    cp -a "$f" "$f.bak"
+  else
+    rm -f "$f.bak"
+  fi
+done
+
+if [ -n "${WEB_USERNAME:-}" ] && [ -n "${WEB_PASSWORD:-}" ]
+then
+  # the password goes in on stdin, so it never shows in the process list
+  if ! printf '%s\n' "$WEB_PASSWORD" | htpasswd -c -i "$pwfile" "$WEB_USERNAME" > /dev/null
+  then
+    restore
+    echo "htpasswd failed (WEB_USERNAME must not contain ':'), login unchanged"
+    exit 1
+  fi
+  chown root:www-data "$pwfile"
+  chmod 640 "$pwfile"
+  cat > "$conf" << EOF
+listen 80 default_server;
+listen [::]:80 default_server;
+auth_basic "TeslaUSB";
+auth_basic_user_file $pwfile;
+EOF
+  state="web login on"
+else
+  rm -f "$pwfile"
+  cat > "$conf" << EOF
+listen 127.0.0.1:80 default_server;
+auth_basic off;
+EOF
+  state="WARNING: web UI is off (only on 127.0.0.1) until WEB_USERNAME and WEB_PASSWORD are set"
+fi
+
+if ! nginx -t -q
+then
+  restore
+  echo "nginx rejected the new config, restored the old one"
+  exit 1
+fi
+
+if systemctl --quiet is-active nginx
+then
+  systemctl reload nginx
+fi
+
+echo "$state"

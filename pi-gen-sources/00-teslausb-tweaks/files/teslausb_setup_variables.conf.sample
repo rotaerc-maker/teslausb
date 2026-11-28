@@ -134,9 +134,9 @@ export CAM_SIZE=40G
 # that range.
 #export AP_IP='192.168.66.1'
 
-# Uncomment if you'd like to password protect the teslausb web interface
-# WARNING: Anyone on the $SSID (and $AP_SSID if configured) wifi network can
-# freely interact with the teslausb web interface if it isn't secured!
+# Login for the teslausb web interface. Without both of these, the web
+# interface only listens on 127.0.0.1, so it can't be reached over the network.
+# After changing them, run 'sudo /root/bin/web-login' (no full setup needed).
 # export WEB_USERNAME='pi'
 # export WEB_PASSWORD='raspberry'
 
@@ -151,6 +151,15 @@ export CAM_SIZE=40G
 # starting the archiving of recorded clips. Uncomment this to change
 # the duration of that delay
 # export ARCHIVE_DELAY=20
+
+# By default teslausb archives once when the archive server becomes
+# reachable, and then waits until it is unreachable again. With an always-on
+# connection (a phone hotspot, for example) that means one archive per boot.
+# Set this to also archive every N minutes while the server stays reachable.
+# These re-checks never disconnect the drive from the car (unless it is
+# critically low on space), skip the music sync and keep-awake, and hold back
+# files the car may still be writing until a later run. 0 (the default) is off.
+# export ARCHIVE_RECHECK_MINUTES=60
 
 # Uncomment if you want to override the default hostname of "teslausb"
 # export TESLAUSB_HOSTNAME=teslausb-Model3

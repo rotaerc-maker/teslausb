@@ -18,4 +18,7 @@ shellcheck --exclude=SC1091 \
            ./run/remountfs_rw \
            ./run/send-push-message \
            ./run/temperature_monitor \
-           ./run/waitforidle
+           ./run/waitforidle \
+           ./run/web-login \
+           ./setup/pi/configure-web.sh \
+           ./tests/fork/run.sh

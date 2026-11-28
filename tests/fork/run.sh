@@ -1,0 +1,114 @@
+#!/bin/bash -eu
+# shellcheck disable=SC2034,SC2317  # read or called only by code loaded with eval
+#
+# Tests for the fork's changes. No root, no Pi: functions are pulled out of
+# the scripts and run against fake files. Run: bash tests/fork/run.sh
+
+cd "$(dirname "$0")/../.."
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+fails=0
+
+function check () {
+  local name=$1 want=$2 got=$3
+  if [ "$want" = "$got" ]
+  then
+    echo "ok    $name"
+  else
+    echo "FAIL  $name: want '$want', got '$got'"
+    fails=$((fails + 1))
+  fi
+}
+
+# Pull one function out of a script, with paths moved into $T.
+function extract () {
+  sed -n "/^function $2 /,/^}/p" "$1" | sed "s#/tmp/#$T/#g; s#/backingfiles/snapshots#$T/snapshots#g; s#/proc/uptime#$T/uptime#g"
+}
+
+function log () { echo "$*" >> "$T/log"; }
+
+for f in sortfile prunefile hold_unsettled_files cam_clean_wanted wait_for_archive_to_be_unreachable
+do
+  eval "$(extract run/archiveloop "$f")"
+done
+eval "$(sed -n '/^function readable/,/^}/p' run/temperature_monitor)"
+FREE_CRITICAL=10000000000
+
+# --- temperature display
+check "readable 45050" "45.0°C" "$(readable 45050)"
+check "readable 45678" "45.6°C" "$(readable 45678)"
+
+# --- hold_unsettled_files: new or changed files since the previous snapshot are held
+mkdir -p "$T/snapshots/snap-000001" "$T/snapshots/snap-000002"
+printf '%s\n' "100 TeslaCam/SavedClips/E1/a.mp4" "200 TeslaCam/RecentClips/2026-11-28_10-00-00-front.mp4" \
+  > "$T/snapshots/snap-000001/snap.bin.toc"
+printf '%s\n' "100 TeslaCam/SavedClips/E1/a.mp4" "200 TeslaCam/RecentClips/2026-11-28_10-00-00-front.mp4" \
+  "300 TeslaCam/SentryClips/E2/b.mp4" "400 TeslaCam/RecentClips/2026-11-28_11-00-00-front.mp4" \
+  > "$T/snapshots/snap-000002/snap.bin.toc"
+printf '%s\n' "SavedClips/E1/a.mp4" "SentryClips/E2/b.mp4" "RecentClips/2026-11-28/2026-11-28_10-00-00-front.mp4" \
+  "RecentClips/2026-11-28/2026-11-28_11-00-00-front.mp4" > "$T/list"
+RECHECK_SOON=false
+hold_unsettled_files "$T/list"
+check "settled files stay" "RecentClips/2026-11-28/2026-11-28_10-00-00-front.mp4 SavedClips/E1/a.mp4" "$(tr '\n' ' ' < "$T/list" | sed 's/ $//')"
+check "event held, re-check soon" "true" "$RECHECK_SOON"
+
+printf '%s\n' "RecentClips/2026-11-28/2026-11-28_11-00-00-front.mp4" > "$T/list"
+RECHECK_SOON=false
+hold_unsettled_files "$T/list"
+check "recent clip held, no early re-check" "0 false" "$(wc -l < "$T/list") $RECHECK_SOON"
+
+# --- cam_clean_wanted decision table
+function newest_snapshot_toc () { echo "$T/snapshots/snap-000002/snap.bin.toc"; }
+function cam_free_bytes_in_snapshot () { echo "$FREE"; }
+function car_is_recording () { [ "$RECORDING" = true ]; }
+function gate () {
+  FREE=$1 RECORDING=$2 RECHECK=$3 BOOT_CYCLE=$4
+  if cam_clean_wanted; then echo clean; else echo skip; fi
+}
+echo 0.00 > "$T/uptime"
+rm -f "$T/last_clean_time" "$T/last_clean_snapshot"
+check "low space cleans while recording" clean "$(gate 5000000000 true true false)"
+check "re-check skips" skip "$(gate 30000000000 false true false)"
+check "boot cycle skips" skip "$(gate 30000000000 false false true)"
+check "recording skips" skip "$(gate 30000000000 true false false)"
+check "arrival, car idle, cleans" clean "$(gate 30000000000 false false false)"
+echo 100.00 > "$T/last_clean_time"
+echo 200.00 > "$T/uptime"
+check "cleaned 100 s ago skips" skip "$(gate 30000000000 false false false)"
+newest_snapshot_toc > "$T/last_clean_snapshot"
+check "no new snapshot since clean skips" skip "$(gate 5000000000 false false false)"
+
+# --- wait_for_archive_to_be_unreachable: periodic re-check deadline
+function retry () { true; }
+function sleep () { local u; read -r -d . u < "$T/uptime" || true; echo "$((u + 1)).00" > "$T/uptime"; }
+echo 1000.00 > "$T/uptime"
+ARCHIVE_RECHECK_MINUTES=2 RECHECK_SOON=false
+wait_for_archive_to_be_unreachable
+check "re-check after 2 min" "true 1120" "$RECHECK $(cut -d. -f1 "$T/uptime")"
+echo 1000.00 > "$T/uptime"
+ARCHIVE_RECHECK_MINUTES=60 RECHECK_SOON=true
+wait_for_archive_to_be_unreachable
+check "re-check soon after 5 min" "true 1300" "$RECHECK $(cut -d. -f1 "$T/uptime")"
+unset -f sleep
+
+# --- send-push-message: returns at once, logs the failure, token not on argv
+export LOG_FILE=$T/push.log
+function log () { echo "$*" >> "$LOG_FILE"; }
+export -f log
+start=$SECONDS
+NTFY_ENABLED=true NTFY_URL=http://10.255.255.1:2586/t NTFY_TOKEN=tk_fakefaketoken \
+  bash run/send-push-message "title" "message" start
+check "push returns at once" 1 $((SECONDS - start <= 1))
+command sleep 1
+check "token not on any command line" 0 "$(ps -eo args | grep -c '[t]k_fakefaketoken' || true)"
+for _ in $(seq 1 15); do grep -q "ntfy message failed" "$LOG_FILE" && break; command sleep 1; done
+check "push failure logged" "ntfy message failed (HTTP 000)." "$(grep -o 'ntfy message failed.*' "$LOG_FILE")"
+
+echo
+if [ "$fails" -eq 0 ]
+then
+  echo "all passed"
+else
+  echo "$fails failed"
+  exit 1
+fi

@@ -13,7 +13,7 @@ mkdir -p /var/lib/nginx
 mount /var/log/nginx
 mount /var/lib/nginx
 
-apt-get -y --force-yes install nginx fcgiwrap libnginx-mod-http-fancyindex fuse libfuse-dev g++ net-tools wireless-tools ethtool
+apt-get -y --force-yes install nginx fcgiwrap libnginx-mod-http-fancyindex fuse libfuse-dev g++ net-tools wireless-tools ethtool apache2-utils
 
 # install data files and config files
 systemctl stop nginx.service &> /dev/null || true
@@ -31,27 +31,23 @@ mkdir -p /var/www/html/TeslaCam
 cp -rf "$SOURCE_DIR/teslausb-www/teslausb.nginx" /etc/nginx/sites-available
 ln -sf /etc/nginx/sites-available/teslausb.nginx /etc/nginx/sites-enabled/default
 
-# Setup /etc/nginx/.htpasswd if user requested web auth, otherwise disable auth_basic
-if [ -n "${WEB_USERNAME:-}" ] && [ -n "${WEB_PASSWORD:-}" ]
+# Login from WEB_USERNAME/WEB_PASSWORD. Without both, the UI listens on
+# 127.0.0.1 only. Run /root/bin/web-login later to change it without setup.
+copy_script run/web-login /root/bin
+if ! weblogin=$(/root/bin/web-login)
 then
-  apt-get -y --force-yes install apache2-utils
-  htpasswd -bc /etc/nginx/.htpasswd "$WEB_USERNAME" "$WEB_PASSWORD"
-  sed -i 's/auth_basic off/auth_basic "Restricted Content"/' /etc/nginx/sites-available/teslausb.nginx
-else
-  sed -i 's/auth_basic "Restricted Content"/auth_basic off/' /etc/nginx/sites-available/teslausb.nginx
+  setup_progress "$weblogin"
+  exit 1
 fi
+setup_progress "$weblogin"
 
 # install the fuse layer needed to work around an incompatibility
 # between Chrome and Tesla's recordings
 g++ -o /root/cttseraser -D_FILE_OFFSET_BITS=64 "$SOURCE_DIR/teslausb-www/cttseraser.cpp" -lstdc++ -lfuse
 
-# install new UI (compiled js/css files)
-curlwrapper -L -o /tmp/webui.tgz https://github.com/marcone/teslausb-webui/releases/latest/download/teslausb-ui.tgz
-tar -C /var/www/html -xf /tmp/webui.tgz
-if [ -d /var/www/html/new ] && ! [ -e /var/www/html/new/favicon.ico ]
-then
-  ln -s /var/www/html/favicon.ico /var/www/html/new/favicon.ico
-fi
+# The alternative Vue UI (/new/) is not installed: it was downloaded
+# unpinned, and it would run with the same reach as this UI.
+rm -rf /var/www/html/new
 
 
 cat > /sbin/mount.ctts << EOF

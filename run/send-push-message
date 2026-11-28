@@ -4,6 +4,12 @@ title="$1"
 message="$2"
 type="${3:-}"
 
+# A push must never hold up the archive: every curl gets a time limit, and
+# the senders run in the background (see the end of this file).
+function curl () {
+  command curl --connect-timeout 5 --max-time 20 "$@"
+}
+
 function send_signal () {
   log "Sending Signal message."
 
@@ -50,18 +56,18 @@ function send_ifttt () {
 function send_sns () {
   log "Sending SNS message."
 
-  python3 /root/bin/send_sns.py -t "$AWS_SNS_TOPIC_ARN" -s "$title" -m "$message"
+  timeout 30 python3 /root/bin/send_sns.py -t "$AWS_SNS_TOPIC_ARN" -s "$title" -m "$message"
 }
 
 function send_matrix() {
   log "Send Matrix message."
 
-  python3 /root/bin/send_matrix.py "$MATRIX_SERVER_URL" "$MATRIX_USERNAME" "$MATRIX_PASSWORD" "$MATRIX_ROOM" "$title: $message"
+  timeout 30 python3 /root/bin/send_matrix.py "$MATRIX_SERVER_URL" "$MATRIX_USERNAME" "$MATRIX_PASSWORD" "$MATRIX_ROOM" "$title: $message"
 }
 
 function send_telegram () {
   log "Sending Telegram message."
-  curl -v -H "Content-Type: application/json" -d \
+  curl -H "Content-Type: application/json" -d \
     '{"chat_id": "'"$TELEGRAM_CHAT_ID"'", "text": "'"$title: $message"'", "disable_notification": '"$TELEGRAM_SILENT_NOTIFY"' }' \
     https://api.telegram.org/"$TELEGRAM_BOT_TOKEN"/sendMessage
 }
@@ -94,27 +100,44 @@ function send_shell () {
 function send_ntfy () {
   log "Sending ntfy message."
 
-  curl -X POST \
+  # The token goes to curl on stdin, so it never shows in the process list.
+  local auth="" code
+  if [ -n "${NTFY_TOKEN:-}" ]
+  then
+    auth="header = \"Authorization: Bearer $NTFY_TOKEN\""
+  fi
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -K - \
+    -X POST \
     -H "Title: $title" \
     -H "Priority: ${NTFY_PRIORITY:-3}" \
-    ${NTFY_TOKEN:+-H "Authorization: Bearer $NTFY_TOKEN"} \
-    -d "$message" \
-    "$NTFY_URL"
+    --data-binary "$message" \
+    "$NTFY_URL" <<< "$auth") || true
+  if [ "$code" = 200 ]
+  then
+    log "ntfy message sent."
+  else
+    log "ntfy message failed (HTTP ${code:-000})."
+  fi
 }
 
 log "$message"
 
-[ "${SIGNAL_ENABLED:-false}" = "true" ] && send_signal
-[ "${PUSHOVER_ENABLED:-false}" = "true" ] && send_pushover
-[ "${GOTIFY_ENABLED:-false}" = "true" ] && send_gotify
-[ "${DISCORD_ENABLED:-false}" = "true" ] && send_discord
-[ "${IFTTT_ENABLED:-false}" = "true" ] && send_ifttt
-[ "${SNS_ENABLED:-false}" = "true" ] && send_sns
-[ "${WEBHOOK_ENABLED:-false}" = "true" ] && send_webhook
-[ "${TELEGRAM_ENABLED:-false}" = "true" ] && send_telegram
-[ "${MATRIX_ENABLED:-false}" = "true" ] && send_matrix
-[ "${SLACK_ENABLED:-false}" = "true" ] && send_slack
-[ "${NOTIFICATION_COMMAND_ENABLED:-false}" = "true" ] && send_shell
-[ "${NTFY_ENABLED:-false}" = "true" ] && send_ntfy
+# In the background, so the caller never waits. Output goes to /dev/null:
+# provider replies don't belong in archiveloop.log.
+{
+  set +e
+  [ "${SIGNAL_ENABLED:-false}" = "true" ] && send_signal
+  [ "${PUSHOVER_ENABLED:-false}" = "true" ] && send_pushover
+  [ "${GOTIFY_ENABLED:-false}" = "true" ] && send_gotify
+  [ "${DISCORD_ENABLED:-false}" = "true" ] && send_discord
+  [ "${IFTTT_ENABLED:-false}" = "true" ] && send_ifttt
+  [ "${SNS_ENABLED:-false}" = "true" ] && send_sns
+  [ "${WEBHOOK_ENABLED:-false}" = "true" ] && send_webhook
+  [ "${TELEGRAM_ENABLED:-false}" = "true" ] && send_telegram
+  [ "${MATRIX_ENABLED:-false}" = "true" ] && send_matrix
+  [ "${SLACK_ENABLED:-false}" = "true" ] && send_slack
+  [ "${NOTIFICATION_COMMAND_ENABLED:-false}" = "true" ] && send_shell
+  [ "${NTFY_ENABLED:-false}" = "true" ] && send_ntfy
+} < /dev/null > /dev/null 2>&1 &
 
 exit 0

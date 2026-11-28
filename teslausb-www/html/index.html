@@ -839,7 +839,7 @@ video {
 
   <div class="tab content1">
     <div style="width:100%;height:calc(100% - 4px)">
-      <pre class="mypre" id="diagnosticspre">...</pre>
+      <pre class="mypre" id="diagnosticspre">Press "Refresh diagnostics" to generate.</pre>
       <div style="padding:4px;">
         <button class="group1" id="diagrefreshbtn" onclick="refreshdiagnostics();">Refresh diagnostics</button>
         <button class="group1" id="diagdwnbtn" onclick="download('diagnostics.txt', document.getElementById('diagnosticspre').textContent);">Download diagnostics</button>
@@ -1064,15 +1064,8 @@ function localStorageSet(name, value) {
   }
 }
 
-if (document.referrer.includes("/new/")) {
-  /* user switched back from the Vue UI */
-  localStorageSet("usealtui", "false");
-} else {
-  if (localStorageGet("usealtui") == "true") {
-    document.location.replace('/new/?source=legacy');
-    nonExistentFunction();
-  }
-}
+/* the alternative Vue UI is not installed, so never redirect to it */
+localStorageSet("usealtui", "false");
 
 var isFirefox = navigator.userAgent.toLowerCase().indexOf('firefox') > -1;
 var isWebkit = navigator.userAgent.toLowerCase().indexOf('applewebkit') > -1;
@@ -1909,10 +1902,12 @@ function initialize() {
   readfile({pre:'archivelooppre', url:'archiveloop.log', tail:true, button:'aldwnbtn'});
   readfile({pre:'setuplogpre', url:'teslausb-headless-setup.log', tail:true, button:'sudwnbtn'});
   showstatus();
-  refreshdiagnostics();
+  /* diagnostics run as root, so only when asked for */
+  document.getElementById('diagrefreshbtn').disabled = false;
 
+  /* the only setting was the alternative UI, which is not installed */
   var settingsbtn = document.querySelector('.settingsbutton');
-  settingsbtn.onclick = showsettings;
+  settingsbtn.parentElement.style.display = "none";
   var closebutton = document.querySelector('.closebutton');
   closebutton.onclick = closesettings;
   window.onclick = function(event) {
