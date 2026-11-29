@@ -1152,45 +1152,108 @@ video {
   color: var(--v-accent-strong);
 }
 
-/* placeholder on the tiles of cameras not loaded in 1-camera mode */
-.camph {
-  display: none;
-  z-index: 1;
-  width: 100%;
-  aspect-ratio: 4 / 3;
+/* ==== Data saver (1-camera) view ====
+   The one loaded camera fills the width; the date and time go under it, then
+   a button for each other camera. .onecam is set by applyOneCamClass(), the
+   loaded camera's video and canvas get .camactive in select(). */
+.videoholder.onecam {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-template-areas: "main main main" "info info info";
+  justify-content: stretch;
+  align-content: start;
+  gap: 8px;
+  padding: 8px 8px 110px; /* room under the buttons for the fixed controls */
   box-sizing: border-box;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 1px dashed var(--v-border);
-  border-radius: var(--r-md);
-  background: var(--v-panel);
-  color: var(--v-text-2);
-  font: 400 13px var(--font);
-  cursor: pointer;
-  transition: background-color .15s, color .15s;
 }
 
-.camph b {
+.videoholder.onecam .videogriditem:not(.camph):not(.infoview):not(.mapview):not(.camactive) {
+  display: none;
+}
+
+/* auto width and height with max limits keep the picture's own shape, so the
+   freeze canvas (sized from the video box) matches it */
+.videoholder.onecam .camactive {
+  grid-area: main;
+  justify-self: center;
+  align-self: start;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  /* header, info, two rows of buttons and the 100px controls stay visible */
+  max-height: 55vh;
+  max-height: calc(100vh - 360px);
+  border-radius: var(--r-md);
+}
+
+/* phones held sideways: let the controls overlap rather than shrink the video */
+@media (max-height: 500px) {
+  .videoholder.onecam .camactive {
+    max-height: calc(100vh - 110px);
+  }
+}
+
+.videoholder.onecam .infoview {
+  grid-area: info;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 14px;
+  margin-left: 4px !important;
+}
+
+.videoholder.onecam .infoview > div {
+  margin: 0 !important;
+}
+
+.videoholder.onecam #currenttime {
+  font-size: 18px;
+}
+
+.videoholder.onecam .mapview {
+  grid-area: auto;
+  grid-column: 1 / -1;
+  order: 10;
+  height: 220px;
+}
+
+/* camera buttons: only shown in 1-camera mode, for the cameras not loaded */
+.camph {
+  display: none;
+  grid-area: auto !important;
+  z-index: 1;
+  min-height: 44px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid var(--v-border);
+  border-radius: var(--r-md);
+  background: var(--v-panel);
   color: var(--v-text);
-  font-size: 15px;
+  font: 600 14px/1.2 var(--font);
+  cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
 }
 
 .camph:hover {
   background: var(--v-hover);
+  border-color: var(--v-accent-border, var(--v-border));
   color: var(--v-accent-strong);
-}
-
-@supports not (aspect-ratio: 1) {
-  .camph {
-    min-height: 120px;
-  }
 }
 
 .camph.shown {
   display: flex;
 }
+
+/* front and rear first, then the sides */
+.camph.frontview { order: 1; }
+.camph.backview { order: 2; }
+.camph.leftrepeaterview { order: 3; }
+.camph.rightrepeaterview { order: 4; }
+.camph.leftpillarview { order: 5; }
+.camph.rightpillarview { order: 6; }
 
 /* the pillars only have a place in the "pillars on the side" layout */
 .videoholder:not(.layout6) .camph.leftpillarview,
@@ -1759,13 +1822,13 @@ video {
         <video disableRemotePlayback playsinline id="backview" class="videogriditem backview" style="z-index:1;"></video>
         <canvas id="backviewfreeze" class="videogriditem backview" style="z-index:0;"></canvas>
 
-        <!-- 1-camera mode: shown on the tiles whose camera is not loaded -->
-        <div class="videogriditem camph leftrepeaterview" onclick="focusCamera(0)"><b>Left repeater</b>Tap to watch</div>
-        <div class="videogriditem camph leftpillarview" onclick="focusCamera(1)"><b>Left pillar</b>Tap to watch</div>
-        <div class="videogriditem camph frontview" onclick="focusCamera(2)"><b>Front</b>Tap to watch</div>
-        <div class="videogriditem camph rightrepeaterview" onclick="focusCamera(3)"><b>Right repeater</b>Tap to watch</div>
-        <div class="videogriditem camph rightpillarview" onclick="focusCamera(4)"><b>Right pillar</b>Tap to watch</div>
-        <div class="videogriditem camph backview" onclick="focusCamera(5)"><b>Rear</b>Tap to watch</div>
+        <!-- 1-camera mode: a button for each camera that is not loaded -->
+        <div class="videogriditem camph leftrepeaterview" onclick="focusCamera(0)" title="Watch the left repeater">Left repeater</div>
+        <div class="videogriditem camph leftpillarview" onclick="focusCamera(1)" title="Watch the left pillar">Left pillar</div>
+        <div class="videogriditem camph frontview" onclick="focusCamera(2)" title="Watch the front camera">Front</div>
+        <div class="videogriditem camph rightrepeaterview" onclick="focusCamera(3)" title="Watch the right repeater">Right repeater</div>
+        <div class="videogriditem camph rightpillarview" onclick="focusCamera(4)" title="Watch the right pillar">Right pillar</div>
+        <div class="videogriditem camph backview" onclick="focusCamera(5)" title="Watch the rear camera">Rear</div>
 
         <div id="infoholder" class="videogriditem infoview" style="margin-left:12px;color:white;">
           <div id="sequencelocation" style="margin-top:8px;margin-bottom:8px;"></div>
@@ -1930,6 +1993,9 @@ function setLayout(layout) {
     // (default) map-front-info on top, right-rear-left on bottom
     videogrid.classList="videoholder layout3";
   }
+  // the line above reset the class list; onecam is still undefined on the
+  // first call at page load, applyOneCamClass() runs again once it is set
+  videogrid.classList.toggle("onecam", onecam === true);
   // pillars only load in layout 6 (see select and activeCamIndex)
   var pillarchange = (currentLayout == 6) != (layout == 6) &&
                      (!onecam || focuscam == "leftpillar" || focuscam == "rightpillar");
@@ -2983,6 +3049,8 @@ class VideoSegment {
         unloadVideo(videoelems[i]);
       }
       placeholders[i].classList.toggle("shown", onecam && usable[i] != undefined && !load);
+      videoelems[i].classList.toggle("camactive", onecam && load);
+      canvaselems[i].classList.toggle("camactive", onecam && load);
     }
 
     this.numangles = 0;
@@ -3498,6 +3566,12 @@ function showOneCamButton() {
 
 showOneCamButton();
 
+function applyOneCamClass() {
+  document.querySelector('.videoholder').classList.toggle("onecam", onecam);
+}
+
+applyOneCamClass();
+
 /* load the current segment again with the current camera choice, at the
    same position, and keep playing if it was playing */
 function reloadCurrentSegment() {
@@ -3526,6 +3600,7 @@ function toggleOneCam() {
   onecam = !onecam;
   localStorageSet("onecam", onecam);
   showOneCamButton();
+  applyOneCamClass();
   reloadCurrentSegment();
 }
 
