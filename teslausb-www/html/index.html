@@ -443,8 +443,10 @@ iframe {
     height: calc(100% - 50px);
   }
 
+  /* pillars layout on wide screens: the two camera rows share the height,
+     each video as tall as its row; info on top, map (if any) at the bottom */
   .videoholder.layout6 {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr) auto;
     grid-template-columns: auto auto auto;
     justify-content: center;
   }
@@ -961,11 +963,63 @@ video {
     "mapview mapview infoview infoview";
 }
 
+/* pillars layout: all six cameras with no empty cells. The pillars sit
+   beside the front camera and the repeaters beside the rear, each on the
+   same side as before (the car's right side on the left). */
 .videoholder.layout6 {
   grid-template-areas:
-    "mapview frontview infoview"
-    "rightpillarview . leftpillarview"
-    "rightrepeaterview backview leftrepeaterview";
+    "infoview infoview infoview"
+    "rightpillarview frontview leftpillarview"
+    "rightrepeaterview backview leftrepeaterview"
+    "mapview mapview mapview";
+  gap: 4px;
+}
+
+/* phones: front full width, pillars and repeaters two per row, rear centred */
+@media screen and (max-width: 824px) {
+  .videoholder.layout6 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "infoview infoview infoview infoview"
+      "frontview frontview frontview frontview"
+      "rightpillarview rightpillarview leftpillarview leftpillarview"
+      "rightrepeaterview rightrepeaterview leftrepeaterview leftrepeaterview"
+      ". backview backview ."
+      "mapview mapview mapview mapview";
+    align-content: start;
+    padding-bottom: 100px; /* the last row can scroll above the controls */
+    box-sizing: border-box;
+  }
+}
+
+.videoholder.layout6 .mapview {
+  height: 240px;
+}
+
+.videoholder.layout6 .mapview.nomap,
+.videoholder.onecam .mapview.nomap {
+  display: none;
+}
+
+/* date and time on one slim row (pillars layout and data saver) */
+.videoholder.layout6 .infoview,
+.videoholder.onecam .infoview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 14px;
+  height: auto;
+  margin: 2px 0 2px 6px !important;
+}
+
+.videoholder.layout6 .infoview > div,
+.videoholder.onecam .infoview > div {
+  margin: 0 !important;
+}
+
+.videoholder.layout6 #currenttime,
+.videoholder.onecam #currenttime {
+  font-size: 18px;
 }
 
 .videogriditem {
@@ -1195,19 +1249,6 @@ video {
 
 .videoholder.onecam .infoview {
   grid-area: info;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 14px;
-  margin-left: 4px !important;
-}
-
-.videoholder.onecam .infoview > div {
-  margin: 0 !important;
-}
-
-.videoholder.onecam #currenttime {
-  font-size: 18px;
 }
 
 .videoholder.onecam .mapview {
@@ -3253,7 +3294,11 @@ class VideoSequence {
     var m = document.getElementById('sentrymap');
     log("map resized to " + m.clientWidth + "x" + m.clientHeight);
     var jp = this.currentJson();
-    if (jp != undefined && jp.est_lat != undefined && jp.est_lon != undefined) {
+    var haveloc = jp != undefined && jp.est_lat != undefined && jp.est_lon != undefined;
+    // the pillars layout and data saver drop the map's space when there is
+    // no location; showing it again resizes the map, which calls this again
+    m.parentElement.classList.toggle("nomap", !haveloc);
+    if (haveloc) {
       var url = "https://www.bing.com/maps/embed?w=" + m.clientWidth + "&h=" + m.clientHeight +
                 "&cp=" + jp.est_lat + "~" + jp.est_lon + "&lvl=18&typ=d&sty=h&src=SHELL&FORM=MBEDV8";
       log("url: " + url);
