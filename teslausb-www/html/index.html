@@ -1414,6 +1414,138 @@ video {
   text-shadow: 0 1px 2px rgba(0,0,0,.6);
 }
 
+/* car status: one wrapping row of small pills */
+#telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font: 600 14px var(--font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+
+#telemetry[hidden] {
+  display: none;
+}
+
+#telemetry > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--v-panel);
+  border: 1px solid var(--v-border);
+  color: var(--v-text-2);
+}
+
+#telemetry .tm-speed b {
+  color: var(--v-text);
+  font-size: 16px;
+}
+
+#telemetry .tm-ap.on {
+  background: var(--v-accent-soft);
+  border-color: var(--v-accent-ring);
+  color: var(--v-accent-strong);
+}
+
+#telemetry .tm-gear {
+  min-width: 26px;
+  justify-content: center;
+  padding: 0;
+  color: var(--v-text);
+}
+
+#telemetry .tm-wheel svg {
+  transition: transform .12s linear;
+  color: var(--v-text);
+}
+
+#telemetry .tm-angle {
+  min-width: 4.2em;
+}
+
+#telemetry .tm-blink {
+  padding: 0 6px;
+  opacity: .35;
+}
+
+#telemetry .tm-blink.on {
+  opacity: 1;
+  color: #3fb950;
+  border-color: rgba(63,185,80,.5);
+}
+
+#telemetry .tm-right {
+  margin-left: -4px;
+}
+
+#telemetry .tm-brake {
+  opacity: .35;
+}
+
+#telemetry .tm-brake.on {
+  opacity: 1;
+  color: #fff;
+  background: #da3633;
+  border-color: #f85149;
+}
+
+#telemetry .tm-pedal {
+  width: 46px;
+  padding: 0 5px;
+}
+
+#telemetry .tm-pedal i {
+  display: block;
+  height: 8px;
+  width: 0;
+  border-radius: 4px;
+  background: #3fb950;
+}
+
+/* phones: everything on one row at 375px */
+@media (max-width: 480px) {
+  #telemetry {
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  #telemetry > span {
+    height: 24px;
+    padding: 0 6px;
+  }
+
+  #telemetry .tm-speed b {
+    font-size: 15px;
+  }
+
+  #telemetry .tm-wheel {
+    gap: 3px;
+  }
+
+  #telemetry .tm-wheel svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  #telemetry .tm-angle {
+    min-width: 3.4em;
+  }
+
+  #telemetry .tm-blink {
+    padding: 0 5px;
+  }
+
+  #telemetry .tm-pedal {
+    width: 30px;
+  }
+}
+
 #sequencelocation {
   font: 600 17px var(--font);
 }
@@ -1877,6 +2009,22 @@ video {
           <div style="margin-top:8px;">
             <span id="currenttime"></span><span id="totaltime"></span>
             <div id="debuginfo" style="margin-top:20px;"></div>
+          </div>
+          <!-- car status from the clip's embedded telemetry (cgi-bin/telemetry.py) -->
+          <div id="telemetry" hidden>
+            <span class="tm-ap"></span>
+            <span class="tm-gear"></span>
+            <span class="tm-speed"><b></b> mph</span>
+            <span class="tm-wheel" title="Steering wheel angle">
+              <svg viewBox="-12 -12 24 24" width="22" height="22" aria-hidden="true">
+                <circle r="10" fill="none" stroke="currentColor" stroke-width="2.4"/>
+                <path d="M -10 0 L -3 1.5 L 3 1.5 L 10 0 M 0 1.5 L 0 10" fill="none" stroke="currentColor" stroke-width="2.4"/>
+                <circle r="3" fill="currentColor"/>
+              </svg><span class="tm-angle"></span>
+            </span>
+            <span class="tm-blink tm-left" title="Left blinker">&#9664;</span><span class="tm-blink tm-right" title="Right blinker">&#9654;</span>
+            <span class="tm-brake">Brake</span>
+            <span class="tm-pedal" title="Accelerator"><i></i></span>
           </div>
         </div>
 
@@ -2870,6 +3018,74 @@ function showCurrentTime(time) {
   elem.innerText = timeString(time);
 }
 
+/* car status: about 15 updates a second while the Viewer is open, from the
+   telemetry sample at the watched camera's own playback time */
+var TM_AP = ["Manual", "FSD", "Autosteer", "TACC"];
+var tmLast = 0;
+
+function telemetryFrame(now) {
+  requestAnimationFrame(telemetryFrame);
+  if (now - tmLast < 66) {
+    return;
+  }
+  tmLast = now;
+  showTelemetry();
+}
+
+function showTelemetry() {
+  var box = document.getElementById('telemetry');
+  var k = -1, d, seg;
+  if (document.getElementById('tab7').checked &&
+      typeof currentsequence !== 'undefined' && currentsequence != undefined &&
+      currentsequence.currentSegmentIdx() >= 0) {
+    seg = currentsequence.getSegmentByIndex(currentsequence.currentSegmentIdx());
+  }
+  if (seg && seg.readytoplay && seg.telemetrycam >= 0) {
+    d = seg.telemetry[seg.cameraFiles()[seg.telemetrycam]];
+    var v = videoelems[seg.telemetrycam];
+    if (d && d.n > 0 && v.hasAttribute('src')) {
+      var t = v.currentTime * 1000;
+      if (t >= d.t[0]) {
+        var lo = 0, hi = d.n - 1;
+        while (lo < hi) {
+          var mid = (lo + hi + 1) >> 1;
+          if (d.t[mid] <= t) { lo = mid; } else { hi = mid - 1; }
+        }
+        // a gap in the data (more than half a second) hides it
+        k = t - d.t[lo] <= 500 ? lo : -1;
+      }
+    }
+  }
+  if (k < 0) {
+    // while the next minute loads (or in a short gap) keep the row's space so
+    // the layout doesn't jump; drop it only for clips without telemetry
+    var waiting = seg && (!seg.readytoplay || d === undefined || d === null || d.n > 0);
+    if (waiting && !box.hidden) {
+      box.style.visibility = "hidden";
+    } else {
+      box.hidden = true;
+    }
+    return;
+  }
+  box.hidden = false;
+  box.style.visibility = "";
+  var ap = box.querySelector('.tm-ap');
+  ap.textContent = TM_AP[d.ap[k]] || "Autopilot " + d.ap[k];
+  ap.classList.toggle("on", d.ap[k] > 0);
+  box.querySelector('.tm-gear').textContent = "PDRN"[d.g[k]] || "?";
+  box.querySelector('.tm-speed b').textContent = Math.round(d.sp[k] / 10 * 2.23694);
+  var deg = d.st[k] / 10;
+  box.querySelector('.tm-wheel svg').style.transform = 'rotate(' + deg + 'deg)';
+  var a = Math.round(Math.abs(deg));
+  box.querySelector('.tm-angle').textContent = a < 2 ? "0°" : a + "° " + (deg > 0 ? "R" : "L");
+  box.querySelector('.tm-left').classList.toggle("on", d.bl[k] == 1);
+  box.querySelector('.tm-right').classList.toggle("on", d.br[k] == 1);
+  box.querySelector('.tm-brake').classList.toggle("on", d.b[k] == 1);
+  box.querySelector('.tm-pedal i').style.width = Math.min(Math.max(d.ac[k], 0), 100) + '%';
+}
+
+requestAnimationFrame(telemetryFrame);
+
 function showCurrentSegment(segmentname) {
   var elem = document.getElementById('segmentname');
   elem.innerText = prettyname(segmentname);
@@ -2903,6 +3119,8 @@ class VideoSegment {
   seekfromend;
   failedcams = []; // cameras whose file failed to load (1-camera mode)
   timestampMs;
+  telemetry = {};     // file name -> telemetry.py answer (null while loading)
+  telemetrycam = -1;  // camera whose file the car status is read from
 
   constructor(group, sequence) {
     this.group = group; // RecentClips, SavedClips or SentryClips
@@ -3005,6 +3223,11 @@ class VideoSegment {
     elem.onerror = undefined;
     elem.ondurationchange = undefined;
     elem.removeAttribute('src');
+    // the car status was read from this camera: use another one still loading
+    if (videoelems.indexOf(elem) == this.telemetrycam) {
+      this.telemetrycam = videoelems.findIndex(v => v.hasAttribute('src'));
+      this.loadTelemetry();
+    }
     if (this.numangles == 0) {
       // 1-camera mode: try another camera of this minute before skipping it
       if (onecam) {
@@ -3080,11 +3303,13 @@ class VideoSegment {
         active = activeCamIndex(files);
       }
     }
+    var loaded = [];
     for (var i = 0; i < 6; i++) {
       // all-cameras mode skips the pillars (1 and 4) unless layout 6 shows them
       var load = files[i] != undefined &&
                  (onecam ? i == active : currentLayout == 6 || (i != 1 && i != 4));
       if (load) {
+        loaded.push(i);
         videoelems[i].src = videourl(prefix + files[i]);
       } else {
         unloadVideo(videoelems[i]);
@@ -3123,7 +3348,25 @@ class VideoSegment {
     var tt = document.getElementById('totaltime');
     tt.innerText = " / " + timeString(currentsequence.length() * 60000);
 
+    // car status comes from a loaded camera, the front if it is loaded; every
+    // camera's file carries the same telemetry
+    this.telemetrycam = loaded.includes(2) ? 2 : (loaded.length ? loaded[0] : -1);
+    this.loadTelemetry();
+
     this.initdefaults();
+  }
+
+  loadTelemetry() {
+    var file = this.telemetrycam >= 0 ? this.cameraFiles()[this.telemetrycam] : undefined;
+    if (file == undefined || this.telemetry[file] !== undefined) {
+      return;
+    }
+    this.telemetry[file] = null;
+    var thiz = this;
+    fetch('cgi-bin/telemetry.py?f=' + encodeURIComponent(this.group + '/' + this.sequence + '/' + file))
+      .then(r => r.json())
+      .then(d => { thiz.telemetry[file] = d; })
+      .catch(() => { delete thiz.telemetry[file]; }); // try again next time
   }
 
   seekTo(position) {
