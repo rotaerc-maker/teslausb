@@ -241,7 +241,9 @@ function wait_for_archive_to_be_unreachable () {
   log "Waiting for archive to be unreachable..."
   RECHECK=false
   local minutes=${ARCHIVE_RECHECK_MINUTES:-0}
-  if [ "$RECHECK_SOON" = true ] && (( minutes > 5 ))
+  # held event clips get a follow-up in 5 minutes, also with the timer off
+  # (then only a web-requested re-check can have held them)
+  if [ "$RECHECK_SOON" = true ] && (( minutes == 0 || minutes > 5 ))
   then
     minutes=5
   fi
@@ -263,6 +265,15 @@ function wait_for_archive_to_be_unreachable () {
       then
         log "Simulating archive being unreachable."
         rm /tmp/archive_is_unreachable
+        break
+      fi
+      # the web UI's "Upload new clips now": a re-check right away (hold-back
+      # kept, the drive stays connected), whatever ARCHIVE_RECHECK_MINUTES is
+      if [ -e /tmp/archive_recheck_now ]
+      then
+        log "Re-check requested from the web UI."
+        rm -f /tmp/archive_recheck_now
+        RECHECK=true
         break
       fi
       if (( deadline > 0 ))
@@ -1054,6 +1065,10 @@ do
 
     sleep "${ARCHIVE_DELAY:-20}"
   fi
+
+  # this cycle answers any web request made before its snapshot; one made
+  # later stays and starts a re-check once the cycle is done
+  rm -f /tmp/archive_recheck_now
 
   # take a snapshot before archive_clips starts deleting files
   SETTLE_CHECK=false

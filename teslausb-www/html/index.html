@@ -1929,7 +1929,7 @@ video {
         <div class="toolcard">
           <div class="toolcard-title">Drives &amp; archive</div>
           <div class="toolrow"><button class="group2" id="toggledrives" onclick="toggledrivesfunc();">...</button></div>
-          <div class="toolrow"><button class="group2 primary" onclick="syncfunc();">Trigger archive/sync</button><span id="synctext" class="toolmsg"></span></div>
+          <div class="toolrow"><button class="group2 primary" onclick="syncfunc();" title="Runs the same check as the timer: the drive stays connected to the car">Upload new clips now</button><span id="synctext" class="toolmsg"></span></div>
         </div>
         <div class="toolcard">
           <div class="toolcard-title">Network</div>
@@ -2437,8 +2437,8 @@ function callcgi(url) {
 function syncfunc() {
   callcgi('cgi-bin/trigger_sync.sh');
   var msg=document.getElementById('synctext');
-  msg.textContent="Sync triggered";
-  setTimeout(function() { msg.textContent=""; }, 5000);
+  msg.textContent="Checking now; a clip saved in the last few minutes follows about 5 minutes later";
+  setTimeout(function() { msg.textContent=""; }, 8000);
 }
 
 class Speedometer {

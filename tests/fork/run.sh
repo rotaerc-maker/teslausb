@@ -89,6 +89,26 @@ echo 1000.00 > "$T/uptime"
 ARCHIVE_RECHECK_MINUTES=60 RECHECK_SOON=true
 wait_for_archive_to_be_unreachable
 check "re-check soon after 5 min" "true 1300" "$RECHECK $(cut -d. -f1 "$T/uptime")"
+echo 1000.00 > "$T/uptime"
+touch "$T/archive_recheck_now"
+ARCHIVE_RECHECK_MINUTES=60 RECHECK_SOON=false
+wait_for_archive_to_be_unreachable
+check "web request: re-check at once, flag gone" "true 1000 no" "$RECHECK $(cut -d. -f1 "$T/uptime") $([ -e "$T/archive_recheck_now" ] && echo yes || echo no)"
+echo 1000.00 > "$T/uptime"
+touch "$T/archive_recheck_now"
+ARCHIVE_RECHECK_MINUTES=0
+wait_for_archive_to_be_unreachable
+check "web request works with the timer off" "true 1000" "$RECHECK $(cut -d. -f1 "$T/uptime")"
+echo 1000.00 > "$T/uptime"
+ARCHIVE_RECHECK_MINUTES=0 RECHECK_SOON=true
+wait_for_archive_to_be_unreachable
+check "held clips followed up in 5 min with the timer off" "true 1300" "$RECHECK $(cut -d. -f1 "$T/uptime")"
+echo 1000.00 > "$T/uptime"
+touch "$T/archive_recheck_now" "$T/archive_is_unreachable"
+ARCHIVE_RECHECK_MINUTES=60
+wait_for_archive_to_be_unreachable
+check "forced full cycle wins over a web request" "false yes" "$RECHECK $([ -e "$T/archive_recheck_now" ] && echo yes || echo no)"
+rm -f "$T/archive_recheck_now"
 unset -f sleep
 
 # --- send-push-message: returns at once, logs the failure, token not on argv
