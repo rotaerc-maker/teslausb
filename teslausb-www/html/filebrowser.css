@@ -15,15 +15,19 @@
 }
 
 .fb-splitter {
-  width: 3px;
-  background: #ccc;
-  border-style: solid;
-  border-color: #444;
-  border-width: 0 1px;
+  width: 4px;
+  background: var(--border-strong);
+  border: 0;
+  border-radius: 2px;
   cursor: col-resize;
   margin-left: 1px;
   margin-right: 1px;
   touch-action: none;
+  transition: background-color .15s;
+}
+
+.fb-splitter:hover {
+  background: var(--accent);
 }
 
 .fb-splitterflag {
@@ -31,10 +35,10 @@
   width: 40px;
   height: 64px;
   top: 50%;
-  background: #ccc;
-  border-style: solid;
-  border-color: #444;
-  border-width: 1px 0px 1px 1px;
+  background: var(--elev);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
   cursor: col-resize;
   touch-action: none;
 }
@@ -47,7 +51,8 @@
 
 .fb-selection-rect {
   position: absolute;
-  background-color: rgba(20, 137, 189, 0.5);
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent);
 }
 
 .fb-tree {
@@ -75,68 +80,75 @@ details summary::-webkit-details-marker {
   display: block; /* delete the default triangle expander */
   cursor: pointer;
   width: max-content;
-  padding: 2px 6px 2px 6px;
+  padding: 4px 10px;
   margin-left: 2px;
-  color: #222;
-  font-weight: bold;
+  color: var(--text);
+  font-weight: 600;
+  border-radius: var(--r-pill);
+  transition: background-color .15s, color .15s;
 }
 
 .fb-tree summary:hover {
-  color: #fff;
-  background: #444;
-  border-radius: 50vh;
-  /*border-color: transparent;*/
+  color: var(--text);
+  background: var(--hover);
 }
 
+/* The expander sits left of the summary box. A click there has offsetX < 0,
+   which only opens or closes the folder; keep it outside the box. */
 .fb-tree summary::before {
   content: '';
-  top: 2px;
+  top: 4px;
   left: -20px;
   width: 19px;
   height: 19px;
   display: block;
   position: absolute;
-  background: #ccc8;
+  background: radial-gradient(circle, var(--icon-off) 3px, transparent 3.5px);
   border-radius: 50%;
   border-color: transparent;
+  transition: background-color .15s;
 }
 
 .fb-tree summary:has(+ ul:not(:empty))::before {
-  background: #44f8;
-  border-radius: 50vh;
+  background: var(--text-3);
+  -webkit-mask: var(--i-chev-right) center/14px no-repeat;
+  mask: var(--i-chev-right) center/14px no-repeat;
   border-color: transparent;
 }
 
 .fb-tree details[open] > summary:has(+ ul:not(:empty))::before {
-  background: #00f8;
+  background: var(--accent);
+  transform: rotate(90deg);
 }
 
 summary.fb-droptarget,
 .fb-direntry.fb-droptarget,
 .fb-fileentry.fb-droptarget {
-  color: #fff;
-  background: #696;
+  color: var(--on-ok);
+  background: var(--ok);
   border-radius: 50vh;
-  box-shadow: 0 0 0 2px #696;
+  box-shadow: 0 0 0 2px var(--ok);
 }
 
 summary.fb-droptarget.fb-selected,
 .fb-direntry.fb-droptarget.fb-selected,
 .fb-fileentry.fb-droptarget.fb-selected {
-  color: #fff;
-  background: #696;
+  color: var(--on-ok);
+  background: var(--ok);
   border-radius: 50vh;
-  box-shadow: 0 0 0 30px #cceeff;
+  box-shadow: 0 0 0 30px var(--ok-soft);
   clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0 50%)
 }
 
 .fb-fileslist.fb-droptarget {
-  box-shadow: inset 0 0 0 3px #696;
+  box-shadow: inset 0 0 0 3px var(--ok);
+  background: var(--ok-soft);
 }
 
 .fb-treediv > ul.fb-droptarget,
 details > ul.fb-droptarget {
-  box-shadow: inset 0 0 0 3px #696;
+  box-shadow: inset 0 0 0 3px var(--ok);
+  background: var(--ok-soft);
 }
 
 .fb-treerootpath {
@@ -144,7 +156,8 @@ details > ul.fb-droptarget {
   padding: 0 2px 0 2px;
   font-weight: bold;
   font-size: larger;
-  border-bottom: 1px solid #888;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
   overflow: hidden;
   white-space: nowrap;
   min-height: 25px;
@@ -158,7 +171,7 @@ details > ul.fb-droptarget {
   bottom: 0;
   width: 26px;
   height: 26px;
-  background: white;
+  background: var(--surface-2);
 }
 
 .fb-diskinfo-inner {
@@ -167,13 +180,16 @@ details > ul.fb-droptarget {
   top: 4px;
   width: 16px;
   height: 16px;
-  border-color: #444;
   border: 1px solid;
+  border-color: var(--text-3);
   border-radius: 50%;
-  font-weight: lighter;
-  color: #444;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-3);
   text-align: center;
-  font-size: smaller;
+  cursor: help;
+  transition: background-color .15s, color .15s, border-color .15s;
 }
 
 .fb-diskinfo-inner::before {
@@ -181,8 +197,9 @@ details > ul.fb-droptarget {
 }
 
 .fb-diskinfo-outer:hover .fb-diskinfo-inner {
-  color: darkblue;
-  background: lightblue;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .fb-diskinfo {
@@ -192,11 +209,15 @@ details > ul.fb-droptarget {
   height: 20px;
   width: auto;
   z-index: 1;
-  border: 1px solid black;
-  border-radius: 4px;
-  padding: 5px 4px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-2);
+  padding: 5px 8px 3px 8px;
   text-align: center;
-  background: lightgrey;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--elev);
 }
 
 .fb-diskinfo-outer:hover .fb-diskinfo {
@@ -210,10 +231,11 @@ details > ul.fb-droptarget {
 }
 
 .fb-dirpath {
-  padding: 2px;
+  padding: 2px 6px;
   font-weight: bold;
   font-size: larger;
-  border-bottom: 1px solid #888;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
   overflow: hidden;
   white-space: nowrap;
   min-height: 21px;
@@ -221,9 +243,19 @@ details > ul.fb-droptarget {
 }
 
 .fb-crumb {
-  color: blue;
+  color: var(--accent);
+  text-decoration: none;
   cursor: pointer;
   display: inline-block;
+}
+
+.fb-crumb:hover {
+  text-decoration: underline;
+}
+
+.fb-dirpath a:not(.fb-crumb) {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .fb-crumb.fb-droptarget {
@@ -231,64 +263,109 @@ details > ul.fb-droptarget {
   text-decoration-thickness: 2px;
 }
 
+/* entries hold only the name text; the icons are pseudo-elements */
 .fb-fileentry {
   cursor: pointer;
-  padding: 2px 5px 2px 5px;
+  padding: 4px 10px;
   width: max-content;
   margin-left: 1px;
+  color: var(--text);
+  border-radius: var(--r-pill);
+  transition: background-color .15s, color .15s;
+}
+
+.fb-direntry::before,
+.fb-fileentry::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+
+.fb-direntry::before {
+  background-color: var(--accent);
+  -webkit-mask: var(--i-folder) center/contain no-repeat;
+  mask: var(--i-folder) center/contain no-repeat;
+}
+
+.fb-fileentry::before {
+  background-color: var(--text-3);
+  -webkit-mask: var(--i-music) center/contain no-repeat;
+  mask: var(--i-music) center/contain no-repeat;
 }
 
 .fb-fileentry:hover:not([contenteditable="true"]) {
-  color: #fff;
-  background: #444;
+  color: var(--text);
+  background: var(--hover);
   border-radius: 50vh;
 }
 
 .fb-fileentry.fb-selected {
-  color: #000;
-  background: #cceeff;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: var(--r-sm);
 }
 
 .fb-fileentry.fb-selected:hover:not([contenteditable="true"]) {
-  color: #fff;
-  background: #6578e9;
+  color: var(--on-accent);
+  background: var(--accent);
   border-radius: 50vh;
-  box-shadow: 0 0 0 30px #cceeff;
+  box-shadow: 0 0 0 30px var(--accent-soft);
   clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0 50%)
 }
 
 .fb-direntry {
   cursor: pointer;
-  padding: 2px 5px 2px 5px;
-  font-weight: bold;
+  padding: 4px 10px;
+  font-weight: 600;
   width: max-content;
   margin-left: 1px;
+  color: var(--text);
+  border-radius: var(--r-pill);
+  transition: background-color .15s, color .15s;
 }
 
 .fb-direntry:hover:not([contenteditable="true"]) {
-  color: #fff;
-  background: #444;
+  color: var(--text);
+  background: var(--hover);
   border-radius: 50vh;
   border-color: transparent;
 }
 
 .fb-direntry.fb-selected {
-  color: #000;
-  background: #cceeff;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: var(--r-sm);
 }
 
 .fb-direntry.fb-selected:hover:not([contenteditable="true"]) {
-  color: #fff;
-  background: #6578e9;
-  box-shadow: 0 0 0 30px #cceeff;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 50vh;
+  box-shadow: 0 0 0 30px var(--accent-soft);
   clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0 50%)
+}
+
+/* icon follows the text colour on the solid accent background */
+.fb-direntry.fb-selected:hover:not([contenteditable="true"])::before,
+.fb-fileentry.fb-selected:hover:not([contenteditable="true"])::before {
+  background-color: currentColor;
+}
+
+.fb-direntry[contenteditable="true"],
+.fb-fileentry[contenteditable="true"] {
+  outline: 2px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
 }
 
 .fb-treediv {
   display: flex;
   flex-direction: column;
   float: left;
-  background: #fff;
+  background: var(--surface-2);
   min-width: 15%;
   max-width: 85%;
   width: 30%;
@@ -302,7 +379,7 @@ details > ul.fb-droptarget {
   display: flex;
   flex-direction: column;
   float: left;
-  background: #fff;
+  background: var(--surface);
   height: 100%;
   margin-left: 2px;
   overflow-x:auto;
@@ -317,8 +394,16 @@ details > ul.fb-droptarget {
   flex-grow: 1;
 }
 
+/* room at the end so the last rows scroll clear of the floating button bar */
+.fb-fileslist::after {
+  content: "";
+  display: block;
+  height: 88px;
+}
+
 .fb-playertitle {
-  color: #fff;
+  color: var(--text);
+  font-weight: 600;
   height: 30px;
   padding: 10px 8px 6px 8px;
   white-space: nowrap;
@@ -339,9 +424,10 @@ details > ul.fb-droptarget {
   height: 100px;
   left: 50%;
   top: 75%;
-  background: #000;
-  border: none;
-  border-radius: 37px;
+  background: var(--elev);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
   padding: 10px;
   transform: translate(-50%, -50%);
 }
@@ -359,17 +445,20 @@ details > ul.fb-droptarget {
 
 .fb-dropinfo {
   width: 350px;
+  width: min(350px, calc(100% - 20px));
   height: 150px;
   top: calc(100% / 2 - 75px);
-  left: calc(100% / 2 - 150px);
-  border-radius: 2px;
+  left: calc(100% / 2 - 177px);
+  left: max(8px, calc(50% - 177px));
+  border-radius: var(--r-lg);
   position: relative;
   visibility: inherit;
-  background: white;
-  border: 1px solid lightgray;
+  background: var(--elev);
+  color: var(--text);
+  border: 1px solid var(--border);
   z-index: 99;
   padding: 1px;
-  box-shadow: 3px 3px 10px 0px #0008;
+  box-shadow: var(--shadow-2);
   user-select: none;
   outline: none !important;
 }
@@ -378,6 +467,7 @@ details > ul.fb-droptarget {
   position: absolute;
   top: 16px;
   left: 20px;
+  font-weight: 600;
 }
 
 .fb-dropinfo-line2 {
@@ -422,12 +512,15 @@ details > ul.fb-droptarget {
   right: 5px;
   width: 20px;
   height: 20px;
-  background: white;
+  background: transparent;
+  color: var(--text-3);
   text-align: center;
+  cursor: pointer;
 }
 
 .fb-dropinfo-closebutton:hover {
   font-weight: bold;
+  color: var(--text);
 }
 
 .fb-dropinfo-cancel {
@@ -436,13 +529,20 @@ details > ul.fb-droptarget {
   right: 8px;
 }
 
+button.fb-dropinfo-cancel:not(.flatbutton) {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
 .fb-dropinfo-progress {
   position: absolute;
   left: 20px;
   width: calc(100% - 28px);
   top: 90px;
+  accent-color: var(--accent);
 }
 
+/* longhands only, so the per-button background-image rules below survive */
 .fb-barbutton {
   float: left;
   width: 48px;
@@ -451,6 +551,27 @@ details > ul.fb-droptarget {
   padding: 0;
   z-index: 3;
   display: none;
+  border-radius: 50%;
+  background-color: transparent;
+  background-position: center;
+  background-size: 26px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  transition: background-color .15s;
+}
+
+.fb-barbutton:hover {
+  background-color: var(--hover);
+}
+
+/* the bar icons are black SVGs */
+@media (prefers-color-scheme: dark) {
+  .fb-barbutton {
+    filter: invert(1);
+  }
+  .fb-barbutton:hover {
+    background-color: rgba(0, 0, 0, .14);
+  }
 }
 
 .fb-barbutton.fb-visiblebarbutton {
@@ -487,9 +608,11 @@ details > ul.fb-droptarget {
   bottom: 24px;
   height: 48px;
   padding: 0 8px 0 8px;
-  background: lightgrey;
+  background-color: var(--elev);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-2);
   z-index: 2;
-  border-radius: 24px;
+  border-radius: var(--r-pill);
 }
 
 @media(hover: hover) {
@@ -499,14 +622,35 @@ details > ul.fb-droptarget {
 }
 
 .fb-driveselector {
-  font-size: 18px;
-  background: transparent;
+  font: 600 15px var(--font);
+  color: var(--text);
+  background: var(--surface);
   border-width: 1px;
   border-style: solid;
-  border-color: rgb(118, 118, 118);
-  padding: 0 4px 0 4px;
+  border-color: var(--border-strong);
+  border-radius: var(--r-sm);
+  padding: 0 6px;
 }
 
 .fb-driveselector:focus {
   outline: none;
+}
+
+.fb-driveselector:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* touch screens: taller rows in the Files tab */
+@media (pointer: coarse) {
+  .fb-fileentry,
+  .fb-direntry,
+  .fb-tree summary {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .fb-tree summary::before {
+    top: 10px;
+  }
 }

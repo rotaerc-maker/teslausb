@@ -15,10 +15,93 @@
 <script src="filebrowser.js"></script>
 <meta name="msapplication-TileColor" content="#00aba9">
 <meta name="msapplication-config" content="/icons/browserconfig.xml">
-<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121821" media="(prefers-color-scheme: dark)">
 <title>TeslaUSB</title>
 
 <style>
+/* ==== Design tokens ==== */
+:root {
+  color-scheme: light dark;
+  accent-color: var(--accent);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --bg: #eef1f5; --surface: #ffffff; --surface-2: #f6f8fb; --elev: #ffffff;
+  --border: rgba(15,23,42,.10); --border-strong: rgba(15,23,42,.18);
+  --hover: rgba(15,23,42,.06); --press: rgba(15,23,42,.10);
+  --text: #0f172a; --text-2: #475569; --text-3: #556274;
+  --accent: #0369a1; --accent-strong: #075985; --on-accent: #ffffff;
+  --accent-soft: rgba(2,132,199,.12); --accent-border: rgba(2,132,199,.35);
+  --ok: #166534; --on-ok: #ffffff; --ok-soft: rgba(22,163,74,.12);
+  --warn: #92400e; --warn-soft: rgba(180,83,9,.12);
+  --danger: #b91c1c; --on-danger: #ffffff; --danger-soft: rgba(220,38,38,.10); --danger-border: rgba(220,38,38,.35);
+  --code-bg: #0d1117; --code-text: #d1d9e6; --code-border: #1f2733;
+  --icon-off: #cbd5e1;
+  --highlight: inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-1: 0 1px 2px rgba(15,23,42,.06), 0 1px 1px rgba(15,23,42,.04);
+  --shadow-2: 0 12px 32px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.08);
+  --scroll-thumb: rgba(15,23,42,.25);
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --header-h: 48px; --tap: 44px;
+  /* the Viewer is always dark */
+  --v-bg: #07090c; --v-panel: rgba(16,20,27,.96); --v-border: rgba(255,255,255,.08);
+  --v-text: #e6edf3; --v-text-2: rgba(230,237,243,.65); --v-accent: #38bdf8;
+  --v-accent-strong: #7dd3fc; --v-accent-soft: rgba(56,189,248,.20);
+  --v-accent-ring: rgba(56,189,248,.25); --v-hover: rgba(255,255,255,.10);
+
+  /* icons: 24-unit stroke SVGs, drawn as masks over background-color */
+  --i-pulse: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h4l3-8 4 16 3-8h4'/%3E%3C/svg%3E");
+  --i-loop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14-5L4 8 M4 4v4h4 M4 13a8 8 0 0 0 14 5l2-2 M20 20v-4h-4'/%3E%3C/svg%3E");
+  --i-term: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M7 9l3 3-3 3 M13 15h4'/%3E%3C/svg%3E");
+  --i-sliders: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h10 M18 7h2 M4 17h4 M12 17h8'/%3E%3Ccircle cx='16' cy='7' r='2'/%3E%3Ccircle cx='10' cy='17' r='2'/%3E%3C/svg%3E");
+  --i-film: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M7 5v14 M17 5v14 M3 9.5h4 M3 14.5h4 M17 9.5h4 M17 14.5h4'/%3E%3C/svg%3E");
+  --i-music: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l11-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='17' cy='16' r='3'/%3E%3C/svg%3E");
+  --i-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M10 8l6 4-6 4z'/%3E%3C/svg%3E");
+  --i-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+  --i-therm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z'/%3E%3C/svg%3E");
+  --i-fan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Cpath d='M12 10c0-4 1-7 4-7 2 0 2 3 0 5 M14 12c4 0 7 1 7 4 0 2-3 2-5 0 M12 14c0 4-1 7-4 7-2 0-2-3 0-5 M10 12c-4 0-7-1-7-4 0-2 3-2 5 0'/%3E%3C/svg%3E");
+  --i-bolt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E");
+  --i-batt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='18' height='10' rx='2'/%3E%3Cpath d='M22 11v2 M6 10v4 M10 10v4'/%3E%3C/svg%3E");
+  --i-drive: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6' width='18' height='12' rx='2'/%3E%3Cpath d='M7 14h.01 M11 14h.01'/%3E%3C/svg%3E");
+  --i-pie: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 9 9h-9z M15 2.6a9 9 0 0 1 6.4 6.4H15z'/%3E%3C/svg%3E");
+  --i-layers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5z M2 13l10 5 10-5'/%3E%3C/svg%3E");
+  --i-port: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='12' rx='2'/%3E%3Cpath d='M8 16v4h8v-4 M9 8v3 M12 8v3 M15 8v3'/%3E%3C/svg%3E");
+  --i-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 21h20z M12 10v5 M12 18h.01'/%3E%3C/svg%3E");
+  --i-download: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11 M7 10l5 5 5-5 M5 20h14'/%3E%3C/svg%3E");
+  --i-chev-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --i-chev-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+  --i-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0f14; --surface: #121821; --surface-2: #18202b; --elev: #1b2430;
+    --border: rgba(255,255,255,.08); --border-strong: rgba(255,255,255,.16);
+    --hover: rgba(255,255,255,.06); --press: rgba(255,255,255,.10);
+    --text: #e6edf3; --text-2: #a9b4c2; --text-3: #7d8896;
+    --accent: #38bdf8; --accent-strong: #7dd3fc; --on-accent: #04111d;
+    --accent-soft: rgba(56,189,248,.16); --accent-border: rgba(56,189,248,.40);
+    --ok: #4ade80; --on-ok: #052e16; --ok-soft: rgba(74,222,128,.14);
+    --warn: #fbbf24; --warn-soft: rgba(251,191,36,.14);
+    --danger: #f87171; --on-danger: #1a0505; --danger-soft: rgba(248,113,113,.14); --danger-border: rgba(248,113,113,.40);
+    --code-bg: #0a0d12; --code-border: rgba(255,255,255,.08); --icon-off: #334155;
+    --highlight: inset 0 1px 0 rgba(255,255,255,.05);
+    --shadow-1: 0 1px 2px rgba(0,0,0,.4);
+    --shadow-2: 0 16px 40px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4);
+    --scroll-thumb: rgba(255,255,255,.22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==== Base ==== */
 html {
   height: 100%;
 }
@@ -28,11 +111,21 @@ html {
 }
 
 html, body {
-  font-family: Arial, sans-serif;
+  font-family: var(--font);
+  font-size: 15px;
   height: 100vh;
   width: 100vw;
   margin: 0 0 0 0;
   overflow-x: hidden;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+.toolspage, .fb-treediv, .fb-tree, .fb-fileslist, .subnav-content {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 iframe {
@@ -57,11 +150,12 @@ iframe {
   border: 0;
 }
 
+/* ==== Header and tab bar ==== */
 .tabholder {
   position: relative;
   width:100%;
   height:100%;
-  background: #fff;
+  background: var(--bg);
 }
 
 .tabheaderholder {
@@ -70,11 +164,15 @@ iframe {
   position: fixed;
   top: 0;
   left: 0;
-  height: 32px;
+  box-sizing: border-box;
+  height: var(--header-h);
   width: 100%;
-  align-items: baseline;
-  padding-top: 3px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--s-2);
   white-space: nowrap;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
 .hamburger {
@@ -82,11 +180,29 @@ iframe {
   position: fixed;
   top: 0;
   left: 0;
-  width: 36px;
-  height: 32px;
+  width: 48px;
+  height: 48px;
   border: none;
-  background: url(icons/hamburger.svg);
+  background: none;
+  cursor: pointer;
   z-index: 15;
+}
+
+.hamburger::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  bottom: 9px;
+  left: 9px;
+  background-color: var(--text);
+  -webkit-mask: url(icons/hamburger.svg) center/contain no-repeat;
+  mask: url(icons/hamburger.svg) center/contain no-repeat;
+  transition: background-color .15s;
+}
+
+.hamburger.brgropen::before {
+  background-color: var(--accent);
 }
 
 .currenttabname {
@@ -94,10 +210,30 @@ iframe {
   position: fixed;
   left: 0;
   right: 0;
-  height: 32px;
-  line-height: 32px;
+  box-sizing: border-box;
+  height: var(--header-h);
+  padding: 0 56px;
   text-align: center;
-  font-size: 22px;
+  font: 600 17px/47px var(--font);
+  color: var(--text);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.currenttabname::after {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+  vertical-align: 0;
+  background-color: var(--text-3);
+  -webkit-mask: var(--i-chev-down) center/contain no-repeat;
+  mask: var(--i-chev-down) center/contain no-repeat;
 }
 
 .settingsbuttondiv {
@@ -111,12 +247,34 @@ iframe {
 
 .tablabel {
   display: inline-block;
-  margin: 0 2px 0 2px;
-  padding: 3px 12px;
   position: relative;
-  top: -3px;
-  color: #444;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  color: var(--text-2);
+  transition: background-color .15s, color .15s, box-shadow .15s;
 }
+
+/* tab icons: pseudo-elements only, the labels must keep no child elements */
+.tablabel::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 7px;
+  vertical-align: -3px;
+  background-color: currentColor;
+  -webkit-mask: var(--ic) center/contain no-repeat;
+  mask: var(--ic) center/contain no-repeat;
+}
+
+.tablabel1 { --ic: var(--i-pulse); }
+.tablabel2 { --ic: var(--i-loop); }
+.tablabel3 { --ic: var(--i-term); }
+.tablabel4 { --ic: var(--i-sliders); }
+.tablabel5 { --ic: var(--i-film); }
+.tablabel6 { --ic: var(--i-music); }
+.tablabel7 { --ic: var(--i-play); }
 
 /* switch to dropdown tab navigation on narrow screens */
 @media screen and (max-width: 824px) {
@@ -125,41 +283,68 @@ iframe {
   }
 
   .tabheaderholder {
-    // Changing the visibility to hide and show the menu in response
-    // to a click appears to trigger a bug in Chrome that makes it
-    // consume lots of CPU and makes some page interactions very
-    // sluggish until the user performs another interaction like
-    // toggling menu again with the hamburger button or clicking
-    // on the filebrowser splitter.
-    // Hiding and showing the menu by changing its position appears
-    // to avoid the bug.
-    //visibility: hidden;
+    /* Changing the visibility to hide and show the menu in response
+       to a click appears to trigger a bug in Chrome that makes it
+       consume lots of CPU and makes some page interactions very
+       sluggish until the user performs another interaction like
+       toggling menu again with the hamburger button or clicking
+       on the filebrowser splitter.
+       Hiding and showing the menu by changing its position appears
+       to avoid the bug.
+       visibility: hidden; */
     left: 100%;
     flex-direction: column;
-    height: 100%;
+    align-items: stretch;
+    height: calc(100% - var(--header-h));
     width: unset;
-    top: 32px;
-    background: #f8f8f8;
+    top: var(--header-h);
+    background: var(--surface);
     z-index: 20;
-    padding-right: 34px;
-    border-right: 1000px solid rgba(0, 0, 0, 0.7);
+    padding: var(--s-2) 34px 0 0;
+    border-bottom: 0;
+    border-right: 1000px solid rgba(0, 0, 0, 0.55);
     background-clip: padding-box;
+    overflow-y: auto;
   }
 
   .tablabel {
-    font-size: 20px;
-    padding: 10px 12px 10px 20px;
-    width: 100%;
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    margin: 2px var(--s-2);
+    height: auto;
+    padding: 12px 16px;
+    border-radius: var(--r-md);
+    font: 500 17px/24px var(--font);
+    color: var(--text);
     z-index:10;
   }
 
+  .tablabel::before {
+    width: 20px;
+    height: 20px;
+    margin-right: 12px;
+    vertical-align: -4px;
+  }
+
   .tablabel:hover {
-    background: #444;
-    color: #fff;
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  #tab1:checked ~ .tabheaderholder .tablabel1,
+  #tab2:checked ~ .tabheaderholder .tablabel2,
+  #tab3:checked ~ .tabheaderholder .tablabel3,
+  #tab4:checked ~ .tabheaderholder .tablabel4,
+  #tab5:checked ~ .tabheaderholder .tablabel5,
+  #tab6:checked ~ .tabheaderholder .tablabel6,
+  #tab7:checked ~ .tabheaderholder .tablabel7 {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   .hamburger.brgropen ~ .tabheaderholder {
-    //visibility: visible;
+    /* visibility: visible; */
     left: 0;
   }
   .currenttabname {
@@ -191,17 +376,25 @@ iframe {
 }
 
 .githublink {
-  font-size: 70%;
+  font-size: 12px;
+  color: var(--text-3);
+  margin: 0 var(--s-3);
+  text-decoration: none;
+  transition: color .15s;
+}
+
+.githublink:hover {
+  color: var(--accent);
 }
 
 .tab {
   position: fixed;
-  top: 33px;
+  top: var(--header-h);
   bottom: 0;
   left: 0;
   visibility: hidden;
   width: 100%;
-  background: #fff;
+  background: var(--bg);
 }
 
 .tabradiobtn {
@@ -219,9 +412,17 @@ iframe {
 }
 
 @media screen and (min-width: 825px) {
+  .tablabel {
+    height: 34px;
+    padding: 0 14px;
+    margin: 0 1px;
+    border-radius: var(--r-pill);
+    font: 500 14px/34px var(--font);
+  }
+
   .tablabel:hover {
-    border-bottom: 3px solid #AAA;
-    color: #000;
+    background: var(--hover);
+    color: var(--text);
     z-index:10;
   }
 
@@ -232,8 +433,9 @@ iframe {
   #tab5:checked ~ .tabheaderholder .tablabel5,
   #tab6:checked ~ .tabheaderholder .tablabel6,
   #tab7:checked ~ .tabheaderholder .tablabel7 {
-    border-bottom: 3px solid red;
-    color: #000;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    box-shadow: inset 0 0 0 1px var(--accent-border);
     z-index:11;
   }
 
@@ -254,6 +456,27 @@ iframe {
   }
 }
 
+/* compact tab bar: seven pills with icons don't fit below 1100px */
+@media screen and (min-width: 825px) and (max-width: 1099px) {
+  .tablabel::before {
+    display: none;
+  }
+  .githublink {
+    display: none;
+  }
+  .tablabel {
+    padding: 0 10px;
+  }
+}
+
+/* touch screens: 44px pills, still inside the 48px header */
+@media (pointer: coarse) and (min-width: 825px) {
+  .tablabel {
+    height: 44px;
+    line-height: 44px;
+  }
+}
+
 /*hide music tab by default */
 .tablabel5,
 .tablabel6,
@@ -261,25 +484,413 @@ iframe {
   display: none;
 }
 
-button {
-  padding:6px;
+/* ==== Buttons ==== */
+button:not(.flatbutton) {
+  font: 600 14px/20px var(--font);
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: var(--shadow-1), var(--highlight);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+
+button:not(.flatbutton):hover:not(:disabled) {
+  background: linear-gradient(var(--hover), var(--hover)), var(--surface-2);
+}
+
+button:not(.flatbutton):active:not(:disabled) {
+  background: linear-gradient(var(--press), var(--press)), var(--surface-2);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+button.primary:not(.flatbutton) {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+button.primary:not(.flatbutton):hover:not(:disabled),
+button.primary:not(.flatbutton):active:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(.92);
+}
+
+@media (prefers-color-scheme: dark) {
+  button.primary:not(.flatbutton):hover:not(:disabled),
+  button.primary:not(.flatbutton):active:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+
+button.danger:not(.flatbutton) {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+button.danger:not(.flatbutton):hover:not(:disabled),
+button.danger:not(.flatbutton):active:not(:disabled) {
+  background: var(--danger);
+  color: var(--on-danger);
+  border-color: var(--danger);
+}
+
+#diagdwnbtn::before,
+#aldwnbtn::before,
+#sudwnbtn::before,
+#diagrefreshbtn::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -3px;
+  background-color: currentColor;
+  -webkit-mask: var(--i-download) center/contain no-repeat;
+  mask: var(--i-download) center/contain no-repeat;
+}
+
+#diagrefreshbtn::before {
+  -webkit-mask-image: var(--i-loop);
+  mask-image: var(--i-loop);
 }
 
 .group2 {
-  width: 200px;
+  width: 240px;
+  max-width: 100%;
 }
 
+/* ==== Log tabs ==== */
+.logpane {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4) var(--s-4);
+}
+
+.logbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  flex: 0 0 auto;
+}
+
+.logtitle {
+  margin-right: auto;
+  font: 600 16px var(--font);
+}
+
+/* the pre must stay the fixed-height scroll container, holding only the log text */
 .mypre {
-  width:100%;
-  height:calc(100% - 50px);
-  padding-top: 0px;
-  padding-bottom: 4px;
-  padding-left: 4px;
-  margin-top: 2px;
-  margin-bottom: 4px;
-  overflow:auto;
-  border-top:1px solid black;
-  border-bottom:1px solid black;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 12px 14px;
+  background: var(--code-bg);
+  color: var(--code-text);
+  border: 1px solid var(--code-border);
+  border-radius: var(--r-lg);
+  font: 12.5px/1.55 var(--mono);
+  tab-size: 4;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.22) transparent;
+}
+
+@media screen and (min-width: 1200px) {
+  .mypre {
+    font-size: 13.5px;
+  }
+}
+
+@media screen and (max-width: 824px) {
+  .logpane {
+    padding: var(--s-2);
+  }
+  .logtitle {
+    display: none;
+  }
+}
+
+/* ==== Tools tab ==== */
+.toolspage {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  /* plain values: with var() an engine without max() would drop both lines */
+  padding: 16px 16px 24px;
+  padding: 16px max(16px, calc((100% - 1100px) / 2)) 24px;
+}
+
+.sectiontitle {
+  font: 600 12px var(--font);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin: 0 0 var(--s-2) var(--s-1);
+}
+
+/* status tiles. JS shows lines with inline display "inherit" (= flex here) or "none" */
+.pistatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-5);
+}
+
+.pistatus > div {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex: 1 1 230px;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1), var(--highlight);
+  font: 500 15px var(--font);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* defaults: hidden until JS shows them. An empty .status_uptime must stay
+   display:none (clientHeight 0), or the first status fetch never runs. */
+.pistatus > .status_ether,
+.pistatus > .status_wifi,
+.pistatus > .status_throttled {
+  display: none;
+}
+
+.pistatus > div:empty {
+  display: none;
+}
+
+.pistatus > div::before {
+  content: "";
+  flex: 0 0 22px;
+  height: 22px;
+  background-color: var(--accent);
+  -webkit-mask: var(--ic) center/contain no-repeat;
+  mask: var(--ic) center/contain no-repeat;
+}
+
+.status_uptime { --ic: var(--i-clock); }
+.status_temp { --ic: var(--i-therm); }
+.status_fan { --ic: var(--i-fan); }
+.status_external_5v { --ic: var(--i-bolt); }
+.status_rtc_batt_v { --ic: var(--i-batt); }
+.status_drives { --ic: var(--i-drive); }
+.status_space { --ic: var(--i-pie); }
+.status_snapshots { --ic: var(--i-layers); }
+.status_ether { --ic: var(--i-port); }
+.status_throttled { --ic: var(--i-warn); }
+
+.pistatus > .status_wifi::before {
+  content: none;
+}
+
+.wifi-icon-span {
+  order: -1;
+  flex: 0 0 22px;
+  display: flex;
+  align-items: center;
+}
+
+.wifi-icon path {
+  stroke: var(--icon-off);
+}
+
+.wifi-icon .wifi-none {
+  fill: var(--text-2);
+  stroke: none;
+}
+
+.wifi-icon[strength*="++++"] > .wifi-high {
+  stroke: var(--accent);
+}
+
+.wifi-icon[strength*="+++"] > .wifi-medium {
+  stroke: var(--accent);
+}
+
+.wifi-icon[strength*="++"] > .wifi-low {
+  stroke: var(--accent);
+}
+
+.wifi-icon[strength*="+"] > .wifi-none {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.wifi-icon[strength="-"] > .wifi-none {
+  fill: var(--icon-off);
+  stroke: none;
+}
+
+/* warning tile. JS writes the flag lines with innerText (lines become <br>);
+   a column keeps them stacked whatever the flex box makes of the <br>. */
+.pistatus > .status_throttled {
+  order: -1;
+  flex-basis: 100%;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding-left: calc(var(--s-4) + 22px + var(--s-3));
+  white-space: pre-line;
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.pistatus > .status_throttled::before {
+  position: absolute;
+  left: var(--s-4);
+  top: 16px;
+  width: 22px;
+  background-color: var(--danger);
+}
+
+/* action cards */
+.toolcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--s-3);
+}
+
+.toolcard {
+  display: block;
+  box-sizing: border-box;
+  padding: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1), var(--highlight);
+}
+
+.toolcard-title {
+  font: 600 15px var(--font);
+  margin-bottom: var(--s-3);
+}
+
+.toolcard-danger {
+  border-color: var(--danger-border);
+}
+
+.toolcard-danger .toolcard-title {
+  color: var(--danger);
+}
+
+.toolrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.toolrow + .toolrow {
+  margin-top: var(--s-2);
+}
+
+.toolmsg {
+  font: 600 14px var(--font);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  transition: background-color .15s, color .15s;
+}
+
+.toolmsg:not(:empty) {
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+}
+
+#synctext:not(:empty) {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+#reboottext:not(:empty) {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+#pairtext:not(:empty) {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+#speedtext:not(:empty) {
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.speedwrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* spinner: colour only. JS spins it with the transform attribute. */
+#speedspinner use { stroke: var(--accent); }
+#speedspinner use:nth-of-type(1) { stroke-opacity: .1; }
+#speedspinner use:nth-of-type(2) { stroke-opacity: .2; }
+#speedspinner use:nth-of-type(3) { stroke-opacity: .3; }
+#speedspinner use:nth-of-type(4) { stroke-opacity: .4; }
+#speedspinner use:nth-of-type(5) { stroke-opacity: .5; }
+#speedspinner use:nth-of-type(6) { stroke-opacity: .6; }
+#speedspinner use:nth-of-type(7) { stroke-opacity: .7; }
+#speedspinner use:nth-of-type(8) { stroke-opacity: .8; }
+#speedspinner use:nth-of-type(9) { stroke-opacity: .9; }
+#speedspinner use:nth-of-type(10) { stroke-opacity: 1; }
+
+/* engines without flex gap (they lack inset too: Chrome < 87, Safari < 14.1) */
+@supports not (inset: 0) {
+  .pistatus > div { margin: 0 12px 12px 0; }
+  .pistatus > div::before, .wifi-icon-span { margin-right: 12px; }
+  .logpane > .logbar { margin-bottom: 12px; }
+  .logbar > * + * { margin-left: 8px; }
+  .toolrow > * { margin: 4px 12px 4px 0; }
+  #speedspinner { margin-right: 8px; }
+  @media screen and (min-width: 825px) {
+    .tablabel { margin: 0 2px; }
+  }
+}
+
+@media screen and (max-width: 824px) {
+  .toolrow > button {
+    flex: 1 1 100%;
+  }
+
+  /* two status cards per row when two fit (2 x 160px + gap). Flex, not grid:
+     JS shows the cards with display "inherit", which must give flex. */
+  .pistatus > div {
+    flex-basis: 160px;
+    padding: var(--s-3);
+    font-size: 14px;
+  }
 }
 
 td {
@@ -290,6 +901,7 @@ video {
   padding:0px;
 }
 
+/* ==== Viewer (always dark) ==== */
 .flipped {
   -moz-transform: scale(-1, 1);
   -webkit-transform: scale(-1, 1); -o-transform: scale(-1, 1);
@@ -299,10 +911,12 @@ video {
 .videoholderparent {
   display: flex;
   flex-direction: column;
+  background: var(--v-bg);
+  color: var(--v-text);
 }
 
 .videoholder {
-  background-color: #333;
+  background-color: var(--v-bg);
   width:100%;
   display: grid;
   grid-template-columns: 33% 34% 33%;
@@ -397,34 +1011,50 @@ video {
 
 .navbar {
   overflow: hidden;
-  background-color: #333;
+  background-color: var(--v-panel);
+  box-shadow: 0 1px 0 var(--v-border);
   min-height: 46px;
-}
-
-.navbar a {
-  float: left;
-  font-size: 16px;
-  color: white;
-  text-align: center;
-  padding: 14px 16px;
-  text-decoration: none;
 }
 
 .subnav,.noclips {
   float: left;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 15px;
   border: none;
   outline: none;
-  color: white;
+  color: var(--v-text-2);
   padding: 14px 12px;
   background-color: inherit;
-  font-family: inherit;
+  font-family: var(--font);
   margin: 0;
 }
 
-.noclips {
-  color: grey;
+/* category pills: 6 + 8 + 18 + 8 + 6 = 46px, the old navbar height, so the
+   dropdowns keep their static position and there's no hover gap */
+.subnav:not(.layoutbtn) {
+  padding: 8px 14px;
+  border: 6px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--r-pill);
+  font: 600 15px/18px var(--font);
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+
+.subnav:not(.layoutbtn):hover {
+  background-color: var(--v-hover);
+  color: #fff;
+}
+
+/* phones: narrower pills so the categories and the layout button stay on one
+   row; top/bottom border unchanged so the 46px height stays */
+@media (max-width: 480px) {
+  .subnav:not(.layoutbtn) {
+    padding: 8px 8px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    font-size: 14px;
+  }
 }
 
 /*
@@ -438,8 +1068,14 @@ video {
 }
 
 /* highlight category that holds the currently selected clip */
-.subnav:has( .selected) {
-  text-decoration: underline 2px;
+.subnav:not(.layoutbtn):has( .selected) {
+  text-decoration: none;
+  background-color: var(--v-accent-soft);
+  color: var(--v-accent-strong);
+}
+
+.subnav:not(.layoutbtn):has( .selected):hover {
+  background-color: var(--v-accent-ring);
 }
 
 /* only show "No recordings" item when all categories are empty */
@@ -455,12 +1091,20 @@ video {
 .subnav.layoutbtn {
   float: right;
   padding: 6px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: background-color .15s;
+}
+
+.subnav.layoutbtn:hover {
+  background-color: var(--v-hover);
 }
 
 #layouts.subnav-content {
   left: initial;
   right: 0;
   width: 180px;
+  margin-top: 6px;
 }
 
 #layouts.subnav-content .dropdownitem {
@@ -469,124 +1113,267 @@ video {
 }
 
 #layouts.subnav-content .dropdownitem.selected {
-  text-decoration: underline 2px;
-  font-weight: bold;
+  text-decoration: none;
+  font-weight: 600;
+  background-color: var(--v-accent-soft);
+  color: var(--v-accent-strong);
 }
 
 .dropdownitem.pillar {
   display: none;
 }
 
-.navbar a:hover, .subnav:hover {
-  background-color: rgb(100,100,100);
-}
-
-.navbar a:hover, .subnav:hover .layoutsvg {
-  background-color: rgb(100,100,100);
-  fill: white;
-  stroke: white;
-  stroke-width: 1px;
-}
-
 .layoutsvg {
   width: 100%;
   height: 100%;
-  fill: #d0d0d0;
-  stroke: #d0d0d0;
+  fill: #e6edf3;
+  stroke: #e6edf3;
   stroke-width: 1px;
-  opacity: 1;
+  opacity: .7;
   margin-top: 2px;
   margin-left: 1px;
+  transition: opacity .15s;
+}
+
+.layoutbtn:hover .layoutsvg {
+  opacity: 1;
+}
+
+/* data saver toggle: last item of the layout menu, so the navbar stays one
+   row on phones; "on" (not "selected", which setLayout clears) marks it */
+#layouts .camsbtn {
+  border-top: 1px solid var(--v-border);
+  border-radius: 0 0 var(--r-md) var(--r-md);
+}
+
+#layouts .camsbtn.on {
+  font-weight: 600;
+  background-color: var(--v-accent-soft);
+  color: var(--v-accent-strong);
+}
+
+/* placeholder on the tiles of cameras not loaded in 1-camera mode */
+.camph {
+  display: none;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px dashed var(--v-border);
+  border-radius: var(--r-md);
+  background: var(--v-panel);
+  color: var(--v-text-2);
+  font: 400 13px var(--font);
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+
+.camph b {
+  color: var(--v-text);
+  font-size: 15px;
+}
+
+.camph:hover {
+  background: var(--v-hover);
+  color: var(--v-accent-strong);
+}
+
+@supports not (aspect-ratio: 1) {
+  .camph {
+    min-height: 120px;
+  }
+}
+
+.camph.shown {
+  display: flex;
+}
+
+/* the pillars only have a place in the "pillars on the side" layout */
+.videoholder:not(.layout6) .camph.leftpillarview,
+.videoholder:not(.layout6) .camph.rightpillarview {
+  display: none;
 }
 
 .subnav-content {
   display: none;
   position: absolute;
-  background-color: rgba(100,100,100,0.7);
+  background-color: rgba(16,20,27,.97);
+  border: 1px solid var(--v-border);
+  border-radius: var(--r-lg);
+  box-shadow: 0 16px 40px rgba(0,0,0,.6);
+  padding: 6px;
   left: 2px;
   width: 70%;
   z-index: 12;
   margin-top: 13px;
   overflow-y: auto;
-  max-height: calc(100% - 45px);
-}
-
-#layouts.subnav-content {
-  margin-top: 6px;
+  max-height: calc(100% - 59px);
+  font: 400 14px/18px var(--font);
+  scrollbar-color: rgba(255,255,255,.22) transparent;
 }
 
 .dropdownitem {
   float: left;
-  color: white;
+  color: var(--v-text);
   text-align: left;
   text-decoration: none;
   width: 140px;
   min-height: 36px;
   padding: 10px 8px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+
+.dropdownitemmain {
+  font-variant-numeric: tabular-nums;
+}
+
+.dropdownitem.selected {
+  background-color: var(--v-accent-soft);
+  color: var(--v-accent-strong);
 }
 
 .dropdownitem.selected .dropdownitemmain {
-  text-decoration: underline 2px;
+  text-decoration: none;
   font-weight: bold;
 }
 
 .dropdownitemmain:has(~ .dropdownitemsub.selected) {
-  text-decoration: underline 2px;
+  text-decoration: none;
   font-weight: bold;
+  color: #fff;
 }
 
 .dropdownitemdayname {
-  color: #d0d0d0;
-  font-size: smaller;
+  color: var(--v-text-2);
+  font-size: 13px;
 }
 
 .dropdownitem:hover .dropdownitemdayname {
-  color: #303030;
-  font-size: smaller;
+  color: rgba(255,255,255,.85);
 }
 
 .dropdownitemsub {
-  color: #d0d0d0;
-  font-size: smaller;
+  color: var(--v-text-2);
+  font-size: 13px;
   float: left;
 }
 
 .dropdownitemsub.selectable {
-  padding-left: 6px;
-  padding-right: 6px;
-  padding-top: 2px;
-  padding-bottom: 2px;
+  padding: 2px 6px;
+  margin: 4px 4px 0 0;
+  border-radius: 6px;
+  background: rgba(255,255,255,.06);
+  color: var(--v-text);
+  font-variant-numeric: tabular-nums;
 }
 
-.dropdownitemsub.selectable.selected {
-  text-decoration: underline 2px;
-  font-weight: bold;
-}
-
-.dropdownitem:hover .dropdownitemsub.selectable:hover {
-  color: white;
-  background-color: #303030;
+@media (pointer: coarse) {
+  .dropdownitemsub.selectable {
+    padding: 7px 10px;
+    margin: 6px 6px 0 0;
+  }
 }
 
 .dropdownitem:hover .dropdownitemsub {
-  color: #303030;
-  font-size: smaller;
+  color: rgba(255,255,255,.85);
+}
+
+.dropdownitem:hover .dropdownitemsub.selectable:hover {
+  color: #fff;
+  background-color: var(--v-accent-soft);
+}
+
+.dropdownitemsub.selectable.selected,
+.dropdownitem:hover .dropdownitemsub.selectable.selected {
+  text-decoration: none;
+  font-weight: 600;
+  background: var(--v-accent);
+  color: #04111d;
 }
 
 .subnav-content .dropdownitem:hover {
-  background-color: #eee;
-  color: black;
+  background-color: var(--v-hover);
+  color: #fff;
 }
 
 .subnav:hover .subnav-content {
   display: block;
 }
 
+#infoholder {
+  text-shadow: 0 1px 2px rgba(0,0,0,.6);
+}
+
+#sequencelocation {
+  font: 600 17px var(--font);
+}
+
+#segmentname {
+  color: var(--v-text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+#currenttime {
+  font: 600 22px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+#totaltime {
+  color: var(--v-text-2);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the thumb must stay 15px wide: the tick marks and the hover bubble
+   are placed with 7.5 + (width - 15) * pct */
 .slider {
-    margin-left: .4rem;
-    margin-right: .4rem;
-    margin-top: 0;
-    margin-bottom: 0;
+  margin-left: .4rem;
+  margin-right: .4rem;
+  margin-top: 0;
+  margin-bottom: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255,255,255,.28);
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--v-accent);
+  box-shadow: 0 0 0 4px var(--v-accent-ring);
+}
+
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255,255,255,.28);
+}
+
+.slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--v-accent);
+  box-shadow: 0 0 0 4px var(--v-accent-ring);
 }
 
 .sliderpositionbubble {
@@ -598,10 +1385,12 @@ video {
   height: 25px;
   line-height: 25px;
   text-align: center;
-  border-radius: 6px;
-  color: white;
-  background: white;
-  color: black;
+  border-radius: var(--r-sm);
+  background: var(--v-panel);
+  color: #fff;
+  border: 1px solid var(--v-border);
+  font: 600 12px/25px var(--font);
+  font-variant-numeric: tabular-nums;
   opacity: 0;
   transition: opacity 1s;
   transition-delay: 0.5s;
@@ -623,8 +1412,8 @@ video {
   top: calc(100% - 100px);
   width: 100%;
   height: 100px;
-  background-color: #555;
-  transition: opacity 0.5s;
+  background: linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,.55) 65%, rgba(0,0,0,.1));
+  transition: opacity 0.25s;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -632,20 +1421,18 @@ video {
 }
 
 #videocontrols:hover {
-  opacity: 0.7;
-  transition: opacity 0.5s;
+  opacity: 1;
 }
 
 #videocontrols.shown {
-  opacity: 0.7;
-  transition: opacity 0.5s;
+  opacity: 1;
 }
 
 .settingsbutton {
   width: 22px;
   height: 100%;
-  fill: grey;
-  stroke: grey;
+  fill: var(--text-3);
+  stroke: var(--text-3);
   stroke-width: 1px;
   opacity: 1;
 }
@@ -653,12 +1440,13 @@ video {
 .settingsbutton:hover {
   width: 22px;
   height: 100%;
-  fill: black;
-  stroke: black;
+  fill: var(--text);
+  stroke: var(--text);
   stroke-width: 1px;
   opacity: 1;
 }
 
+/* ==== Settings modal (not reachable in this fork; tokens only) ==== */
 .modaloverlay {
   display: none;
   position: fixed;
@@ -668,35 +1456,38 @@ video {
   width: 100%;
   height: 100%;
   overflow: auto;
-  background-color: rgb(0,0,0);
-  background-color: rgba(0,0,0,0.4);
+  background-color: rgba(0,0,0,0.5);
 }
 
 .modalcontent {
-  background-color: white;
+  background: var(--elev);
+  color: var(--text);
   margin: 15% auto;
-  padding: 10px;
-  border: 2px solid #888;
+  padding: var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
   width: 70%;
 }
 .closebutton {
-  color: #aaa;
+  color: var(--text-3);
   float: right;
   font-size: 28px;
   font-weight: bold;
 }
 
 .closebutton:hover,.closebutton:focus {
-  color: black;
+  color: var(--text);
   text-decoration: none;
   cursor: pointer;
 }
 
+/* ==== Media buttons ==== */
 .mediabutton {
   width: 100%;
   height: 100%;
-  fill: #d0d0d0;
-  stroke: #d0d0d0;
+  fill: #e6edf3;
+  stroke: #e6edf3;
   stroke-width: 3px;
 }
 
@@ -729,15 +1520,19 @@ video {
   /* d: path('M 19,28 A 10,10 0 1 1 29,18 M 28,18 30,18 29,20 z') !important; */
 }
 
+/* the path coordinates assume a 38px box: 50px minus 2 x 6px padding */
 .flatbutton {
   width: 50px;
   height: 50px;
+  padding: 6px;
   border: 0;
   background: none;
   box-shadow: none;
-  border-radius: 0px;
+  border-radius: 50%;
   display: inline-block;
   margin: 0 auto;
+  cursor: pointer;
+  transition: background-color .15s;
 }
 
 .buttoncontainer {
@@ -745,63 +1540,17 @@ video {
   display: inline-block;
 }
 
-.status_wifi {
-  margin: auto;
-  display: none;
-  flex-direction: row;
-}
-
-.wifi-icon[strength*="++++"] > .wifi-high {
-  stroke: blue;
-}
-
-.wifi-icon[strength*="+++"] > .wifi-medium {
-  stroke: blue;
-}
-
-.wifi-icon[strength*="++"] > .wifi-low {
-  stroke: blue;
-}
-
-.wifi-icon[strength*="+"] > .wifi-none {
-  stroke: blue;
-}
-
-.wifi-icon[strength="-"] > .wifi-none {
-  stroke: lightgrey;
-  fill: lightgrey;
-}
-
-/* put some horizontal spacing between the children of the wifi row */
-.status_wifi > *:not(:last-child) {
-  margin-right: 7px;
-}
-
 .flatbutton:hover {
   color: white;
+  background: rgba(255,255,255,.10);
 }
 
-.pistatus {
-  min-height: 127px;
-  position: relative;
-  padding: 5px;
-  margin-bottom: 10px;
-  border: 1px solid lightgrey;
+#playpause {
+  background: rgba(255,255,255,.14);
 }
 
-/* put some vertical spacing between the children of the status area */
-.pistatus > *:not(:last-child) {
-  margin-bottom: 3px;
-}
-
-.status_ether {
-  display: none;
-}
-
-.status_throttled {
-  display: none;
-  color: #c40000;
-  white-space: pre-line;
+#playpause:hover {
+  background: rgba(255,255,255,.22);
 }
 
 </style>
@@ -838,35 +1587,39 @@ video {
   </div>
 
   <div class="tab content1">
-    <div style="width:100%;height:calc(100% - 4px)">
-      <pre class="mypre" id="diagnosticspre">Press "Refresh diagnostics" to generate.</pre>
-      <div style="padding:4px;">
-        <button class="group1" id="diagrefreshbtn" onclick="refreshdiagnostics();">Refresh diagnostics</button>
+    <div class="logpane">
+      <div class="logbar">
+        <span class="logtitle">Diagnostics</span>
+        <button class="group1 primary" id="diagrefreshbtn" onclick="refreshdiagnostics();">Refresh diagnostics</button>
         <button class="group1" id="diagdwnbtn" onclick="download('diagnostics.txt', document.getElementById('diagnosticspre').textContent);">Download diagnostics</button>
       </div>
+      <pre class="mypre" id="diagnosticspre">Press "Refresh diagnostics" to generate.</pre>
     </div>
   </div>
 
   <div class="tab content2">
-    <div style="width:100%;height:calc(100% - 4px)">
-      <pre class="mypre" id="archivelooppre">Loading...</pre>
-      <div style="padding:4px;">
+    <div class="logpane">
+      <div class="logbar">
+        <span class="logtitle">Archiveloop log</span>
         <button class="group1" id="aldwnbtn" onclick="download('archiveloop.log', document.getElementById('archivelooppre').textContent);">Download archiveloop log</button>
       </div>
+      <pre class="mypre" id="archivelooppre">Loading...</pre>
     </div>
   </div>
 
   <div class="tab content3">
-    <div style="width:100%;height:calc(100% - 4px)">
-      <pre class="mypre" id="setuplogpre">Loading...</pre>
-      <div style="padding:4px;">
+    <div class="logpane">
+      <div class="logbar">
+        <span class="logtitle">Setup log</span>
         <button class="group1" id="sudwnbtn" onclick="download('teslausb-headless-setup.log', document.getElementById('setuplogpre').textContent);">Download setup log</button>
       </div>
+      <pre class="mypre" id="setuplogpre">Loading...</pre>
     </div>
   </div>
 
   <div class="tab content4">
-    <div style="width:calc(100% - 4px);margin: 2px;">
+    <div class="toolspage">
+      <div class="sectiontitle">Status</div>
       <div class="pistatus">
         <div class="status_uptime"></div>
         <div class="status_temp"></div>
@@ -901,37 +1654,45 @@ video {
         </div>
         <div class="status_throttled"></div>
       </div>
-      <button class="group2" id="toggledrives" onclick="toggledrivesfunc();">...</button>
-      <p>
-      <button class="group2" onclick="syncfunc();">Trigger archive/sync</button>
-      <span id="synctext" style="padding-left:20px;"></span>
-      <p>
-      <button class="group2" onclick="startspeedtest(this);" id="speedtestbutton">Run network speed test</button>
-      <span>
-        <svg id="speedspinner" width="20" height="20" style="margin-left: 10px; vertical-align:middle;visibility:hidden;" viewBox="-12 -12 24 24">
-          <g stroke-linecap="round" stroke-width="2">
-            <path id="a" d="M0 5 0 10"/>
-            <use transform="rotate(0)"   xlink:href="#a" stroke="#f0f0f0"/>
-            <use transform="rotate(36)"  xlink:href="#a" stroke="#e0e0e0"/>
-            <use transform="rotate(72)"  xlink:href="#a" stroke="#d0d0d0"/>
-            <use transform="rotate(108)" xlink:href="#a" stroke="#c0c0c0"/>
-            <use transform="rotate(144)" xlink:href="#a" stroke="#b0b0b0"/>
-            <use transform="rotate(180)" xlink:href="#a" stroke="#a0a0a0"/>
-            <use transform="rotate(216)" xlink:href="#a" stroke="#909090"/>
-            <use transform="rotate(252)" xlink:href="#a" stroke="#808080"/>
-            <use transform="rotate(288)" xlink:href="#a" stroke="#707070"/>
-            <use transform="rotate(324)" xlink:href="#a" stroke="#000000"/>
-          </g>
-        </svg>
-        <span id="speedtext" style="padding-left:10px;"></span>
-      </span>
-      <p>
-        <div id="pairingdiv">
-          <button class="group2" id="pairKey" onclick="pairBLEkey();">Pair BLE with Car</button>
-          <span id="pairtext" style="padding-left:20px;"></span>
+      <div class="sectiontitle">Actions</div>
+      <div class="toolcards">
+        <div class="toolcard">
+          <div class="toolcard-title">Drives &amp; archive</div>
+          <div class="toolrow"><button class="group2" id="toggledrives" onclick="toggledrivesfunc();">...</button></div>
+          <div class="toolrow"><button class="group2 primary" onclick="syncfunc();">Trigger archive/sync</button><span id="synctext" class="toolmsg"></span></div>
         </div>
-      <p>
-      <button class="group2" id="rebootbutton" onclick="rebootfunc(this);">Restart Raspberry Pi</button><span id="reboottext" style="padding-left:20px;"></span>
+        <div class="toolcard">
+          <div class="toolcard-title">Network</div>
+          <div class="toolrow"><button class="group2 primary" onclick="startspeedtest(this);" id="speedtestbutton">Run network speed test</button>
+            <span class="speedwrap">
+              <svg id="speedspinner" width="20" height="20" style="vertical-align:middle;visibility:hidden;" viewBox="-12 -12 24 24">
+                <g stroke-linecap="round" stroke-width="2">
+                  <path id="a" d="M0 5 0 10"/>
+                  <use transform="rotate(0)"   xlink:href="#a" stroke="#f0f0f0"/>
+                  <use transform="rotate(36)"  xlink:href="#a" stroke="#e0e0e0"/>
+                  <use transform="rotate(72)"  xlink:href="#a" stroke="#d0d0d0"/>
+                  <use transform="rotate(108)" xlink:href="#a" stroke="#c0c0c0"/>
+                  <use transform="rotate(144)" xlink:href="#a" stroke="#b0b0b0"/>
+                  <use transform="rotate(180)" xlink:href="#a" stroke="#a0a0a0"/>
+                  <use transform="rotate(216)" xlink:href="#a" stroke="#909090"/>
+                  <use transform="rotate(252)" xlink:href="#a" stroke="#808080"/>
+                  <use transform="rotate(288)" xlink:href="#a" stroke="#707070"/>
+                  <use transform="rotate(324)" xlink:href="#a" stroke="#000000"/>
+                </g>
+              </svg>
+              <span id="speedtext" class="toolmsg"></span>
+            </span>
+          </div>
+        </div>
+        <div class="toolcard" id="pairingdiv">
+          <div class="toolcard-title">Bluetooth key</div>
+          <div class="toolrow"><button class="group2 primary" id="pairKey" onclick="pairBLEkey();">Pair BLE with Car</button><span id="pairtext" class="toolmsg"></span></div>
+        </div>
+        <div class="toolcard toolcard-danger">
+          <div class="toolcard-title">System</div>
+          <div class="toolrow"><button class="group2 danger" id="rebootbutton" onclick="rebootfunc(this);">Restart Raspberry Pi</button><span id="reboottext" class="toolmsg"></span></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -947,7 +1708,7 @@ video {
   </div>
 
   <div class="tab content7">
-    <div class="videoholderparent" style="width:100%;height:100%;background:#333;" onmousemove="showcontrols()">
+    <div class="videoholderparent" style="width:100%;height:100%;" onmousemove="showcontrols()">
       <div class="navbar">
         <div class="noclips">Loading...</div>
         <div class="subnav">RecentClips
@@ -971,6 +1732,7 @@ video {
             <div class="dropdownitem layoutitem" onclick="setLayout(4)">Mobile layout,<br>mirrored</div>
             <div class="dropdownitem layoutitem" onclick="setLayout(5)">Mobile layout,<br>looking back</div>
             <div class="dropdownitem layoutitem pillar" onclick="setLayout(6)">Pillars on the side</div>
+            <div id="camsbtn" class="dropdownitem camsbtn" onclick="toggleOneCam()">Data saver off<br>(all cameras)</div>
           </div>
         </div>
       </div>
@@ -996,6 +1758,14 @@ video {
 
         <video disableRemotePlayback playsinline id="backview" class="videogriditem backview" style="z-index:1;"></video>
         <canvas id="backviewfreeze" class="videogriditem backview" style="z-index:0;"></canvas>
+
+        <!-- 1-camera mode: shown on the tiles whose camera is not loaded -->
+        <div class="videogriditem camph leftrepeaterview" onclick="focusCamera(0)"><b>Left repeater</b>Tap to watch</div>
+        <div class="videogriditem camph leftpillarview" onclick="focusCamera(1)"><b>Left pillar</b>Tap to watch</div>
+        <div class="videogriditem camph frontview" onclick="focusCamera(2)"><b>Front</b>Tap to watch</div>
+        <div class="videogriditem camph rightrepeaterview" onclick="focusCamera(3)"><b>Right repeater</b>Tap to watch</div>
+        <div class="videogriditem camph rightpillarview" onclick="focusCamera(4)"><b>Right pillar</b>Tap to watch</div>
+        <div class="videogriditem camph backview" onclick="focusCamera(5)"><b>Rear</b>Tap to watch</div>
 
         <div id="infoholder" class="videogriditem infoview" style="margin-left:12px;color:white;">
           <div id="sequencelocation" style="margin-top:8px;margin-bottom:8px;"></div>
@@ -1160,6 +1930,9 @@ function setLayout(layout) {
     // (default) map-front-info on top, right-rear-left on bottom
     videogrid.classList="videoholder layout3";
   }
+  // pillars only load in layout 6 (see select and activeCamIndex)
+  var pillarchange = (currentLayout == 6) != (layout == 6) &&
+                     (!onecam || focuscam == "leftpillar" || focuscam == "rightpillar");
   currentLayout = layout;
   localStorageSet("layout", layout);
 
@@ -1196,6 +1969,10 @@ function setLayout(layout) {
       }
     }, 50);
   }
+
+  if (pillarchange) {
+    reloadCurrentSegment();
+  }
 }
 
 function cycleLayout() {
@@ -1230,6 +2007,15 @@ function download(filename, text) {
 
 function cachebustingurl(url) {
   return url + '?' + Math.random();
+}
+
+/* Video files use one token per page load: replays and seeks within a visit
+   come from the browser cache, a reload fetches the files again (a RecentClips
+   file may have been incomplete the last time). */
+const VIDEO_SESSION = Date.now();
+
+function videourl(url) {
+  return url + '?v=' + VIDEO_SESSION;
 }
 
 function isElementVisible(elem) {
@@ -2007,6 +2793,8 @@ class VideoSegment {
   readytoplay;
   autoplay;
   autoseek;
+  seekfromend;
+  failedcams = []; // cameras whose file failed to load (1-camera mode)
   timestampMs;
 
   constructor(group, sequence) {
@@ -2027,7 +2815,14 @@ class VideoSegment {
     this.longestvideoelem = undefined;
     this.autoplay = false;
     this.autoseek = -1;
+    this.seekfromend = undefined;
     this.readytoplay = false;
+  }
+
+  // same order as videoelems and CAMERAS
+  cameraFiles() {
+    return [this.leftrepeater, this.leftpillar, this.front,
+            this.rightrepeater, this.rightpillar, this.back];
   }
 
   addVideo(path) {
@@ -2078,7 +2873,10 @@ class VideoSegment {
         vid.onended=this.onVideoEnded;
         vid.onerror=this.onVideoError;
       }
-      if (this.autoseek) {
+      if (this.seekfromend != undefined) {
+        this.seekTo(Math.max(this.longestvideoelem.duration + this.seekfromend, 0));
+        this.seekfromend = undefined;
+      } else if (this.autoseek) {
         this.seekTo(this.autoseek);
         this.autoseek = -1;
       }
@@ -2101,6 +2899,18 @@ class VideoSegment {
     elem.ondurationchange = undefined;
     elem.removeAttribute('src');
     if (this.numangles == 0) {
+      // 1-camera mode: try another camera of this minute before skipping it
+      if (onecam) {
+        var idx = videoelems.indexOf(elem);
+        if (!this.failedcams.includes(idx)) {
+          this.failedcams.push(idx);
+        }
+        if (this.cameraFiles().some((f, i) => f != undefined && !this.failedcams.includes(i))) {
+          log("camera failed, trying another");
+          reloadCurrentSegment();
+          return;
+        }
+      }
       log("all videos failed to scan, moving to next");
       currentsequence.next();
     }
@@ -2153,35 +2963,26 @@ class VideoSegment {
     var prefix = "TeslaCam/" + this.group + "/" + this.sequence + "/";
     log("===== segment =====");
     freezeVideoElems();
-    if (this.leftrepeater != undefined) {
-      videoelems[0].src = cachebustingurl(prefix + this.leftrepeater);
-    } else {
-      videoelems[0].removeAttribute('src');
+    var files = this.cameraFiles();
+    // in 1-camera mode, skip cameras that failed to load, unless all did
+    var usable = files.map((f, i) => this.failedcams.includes(i) ? undefined : f);
+    var active = -1;
+    if (onecam) {
+      active = activeCamIndex(usable);
+      if (active < 0) {
+        active = activeCamIndex(files);
+      }
     }
-    if (this.leftpillar != undefined) {
-      videoelems[1].src = cachebustingurl(prefix + this.leftpillar);
-    } else {
-      videoelems[1].removeAttribute('src');
-    }
-    if (this.front != undefined) {
-      videoelems[2].src = cachebustingurl(prefix + this.front);
-    } else {
-      videoelems[2].removeAttribute('src');
-    }
-    if (this.rightrepeater != undefined) {
-      videoelems[3].src = cachebustingurl(prefix + this.rightrepeater);
-    } else {
-      videoelems[3].removeAttribute('src');
-    }
-    if (this.rightpillar != undefined) {
-      videoelems[4].src = cachebustingurl(prefix + this.rightpillar);
-    } else {
-      videoelems[4].removeAttribute('src');
-    }
-    if (this.back != undefined) {
-      videoelems[5].src = cachebustingurl(prefix + this.back);
-    } else {
-      videoelems[5].removeAttribute('src');
+    for (var i = 0; i < 6; i++) {
+      // all-cameras mode skips the pillars (1 and 4) unless layout 6 shows them
+      var load = files[i] != undefined &&
+                 (onecam ? i == active : currentLayout == 6 || (i != 1 && i != 4));
+      if (load) {
+        videoelems[i].src = videourl(prefix + files[i]);
+      } else {
+        unloadVideo(videoelems[i]);
+      }
+      placeholders[i].classList.toggle("shown", onecam && usable[i] != undefined && !load);
     }
 
     this.numangles = 0;
@@ -2227,6 +3028,7 @@ class VideoSegment {
     }
     log("deferred seekTo " + position);
     this.autoseek = position;
+    this.seekfromend = undefined;
   }
 
   play() {
@@ -2653,6 +3455,89 @@ var canvaselems = [
   document.getElementById('rightpillarviewfreeze'),
   document.getElementById('backviewfreeze')
 ];
+
+/* 1-camera (data saver) mode: only the focused camera gets a src */
+var CAMERAS = ["leftrepeater", "leftpillar", "front", "rightrepeater", "rightpillar", "back"];
+var placeholders = document.querySelectorAll('.videoholder .camph');
+var onecam = localStorageGet("onecam") == "true";
+var focuscam = localStorageGet("focuscam");
+if (!CAMERAS.includes(focuscam)) {
+  focuscam = "front";
+}
+
+/* the focused camera, or front if this segment doesn't have it (4-camera
+   clips have no pillars), or else the first camera it has */
+function activeCamIndex(files) {
+  var i = CAMERAS.indexOf(focuscam);
+  // the pillars (1 and 4) have no tile outside the "pillars on the side" layout
+  if (files[i] == undefined || (currentLayout != 6 && (i == 1 || i == 4))) {
+    i = 2;
+  }
+  if (files[i] == undefined) {
+    i = files.findIndex(f => f != undefined);
+  }
+  return i;
+}
+
+/* removing src alone keeps the old file downloading; load() stops it */
+function unloadVideo(v) {
+  if (v.hasAttribute('src')) {
+    v.removeAttribute('src');
+    v.load();
+  }
+}
+
+function showOneCamButton() {
+  var b = document.getElementById('camsbtn');
+  b.innerHTML = onecam ? "Data saver on<br>(1 camera)" : "Data saver off<br>(all cameras)";
+  b.classList.toggle("on", onecam);
+  b.title = onecam ?
+    "Data saver: only the camera you tap is downloaded. Click to load all cameras." :
+    "All cameras are downloaded. Click to load only one camera (for slow connections).";
+}
+
+showOneCamButton();
+
+/* load the current segment again with the current camera choice, at the
+   same position, and keep playing if it was playing */
+function reloadCurrentSegment() {
+  var seq = currentsequence;
+  if (seq == undefined || seq.currentSegmentIdx() < 0) {
+    return;
+  }
+  var segment = seq.getSegmentByIndex(seq.currentSegmentIdx());
+  var ready = segment.readytoplay;
+  // shorter clips are aligned to the end, so keep the time from the end
+  var old = segment.longestvideoelem;
+  var t = ready ? old.currentTime - old.duration : Math.max(segment.autoseek, 0);
+  segment.pause();
+  segment.select();
+  if (seq.isPlaying()) {
+    segment.play();
+  }
+  if (ready) {
+    segment.seekfromend = t;
+  } else {
+    segment.seekTo(t);
+  }
+}
+
+function toggleOneCam() {
+  onecam = !onecam;
+  localStorageSet("onecam", onecam);
+  showOneCamButton();
+  reloadCurrentSegment();
+}
+
+/* a tap on a placeholder tile; placeholders only show in 1-camera mode */
+function focusCamera(i) {
+  if (!onecam) {
+    return;
+  }
+  focuscam = CAMERAS[i];
+  localStorageSet("focuscam", focuscam);
+  reloadCurrentSegment();
+}
 
 function freezeVideoElems() {
   for (var i=0; i < 6;i++) {

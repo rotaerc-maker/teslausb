@@ -11,24 +11,27 @@
 
 .cm-menu {
   width: 180px;
-  border-radius: 2px;
+  border-radius: var(--r-md);
   position: absolute;
   visibility: inherit;
-  background: white;
-  border: 1px solid lightgray;
+  background: var(--elev);
+  border: 1px solid var(--border);
   z-index: 99;
-  padding: 1px;
-  box-shadow: 4px 4px 3px -3px #000a;
+  padding: var(--s-1);
+  box-shadow: var(--shadow-2);
   user-select: none;
   outline: none !important;
 }
 
 .cm-item {
-  font-size: 12px;
-  color: #444;
-  padding: 7px 8px 7px 16px;
+  font: 500 15px/40px var(--font);
+  color: var(--text);
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background-color .15s;
 }
 
 .cm-item:hover {
-  background: lightgray;
+  background: var(--hover);
 }
