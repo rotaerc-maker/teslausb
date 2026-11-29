@@ -1213,12 +1213,30 @@ video {
 .videoholder.onecam {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: none;
-  grid-template-areas: "main main main" "info info info";
+  /* camera buttons laid out like the car seen from above, each side where the
+     chosen layout puts it: front over rear in the middle, the repeaters on
+     the sides (two rows tall, as there are no pillar buttons here) */
+  grid-template-areas: "main main main" "info info info"
+                       "c-lr c-fr c-rr" "c-lr c-bk c-rr" "map map map";
   justify-content: stretch;
   align-content: start;
   gap: 8px;
   padding: 8px 8px 110px; /* room under the buttons for the fixed controls */
   box-sizing: border-box;
+}
+
+/* layouts 3 and 5 put the car's right side on the left */
+.videoholder.onecam.layout3,
+.videoholder.onecam.layout5 {
+  grid-template-areas: "main main main" "info info info"
+                       "c-rr c-fr c-lr" "c-rr c-bk c-lr" "map map map";
+}
+
+/* layout 6 (pillars beside the front, repeaters beside the rear), also with
+   the car's right side on the left */
+.videoholder.onecam.layout6 {
+  grid-template-areas: "main main main" "info info info"
+                       "c-rp c-fr c-lp" "c-rr c-bk c-lr" "map map map";
 }
 
 .videoholder.onecam .videogriditem:not(.camph):not(.infoview):not(.mapview):not(.camactive) {
@@ -1236,7 +1254,7 @@ video {
   max-width: 100%;
   /* header, info, two rows of buttons and the 100px controls stay visible */
   max-height: 55vh;
-  max-height: calc(100vh - 360px);
+  max-height: calc(100vh - 372px);
   border-radius: var(--r-md);
 }
 
@@ -1252,13 +1270,12 @@ video {
 }
 
 .videoholder.onecam .mapview {
-  grid-area: auto;
-  grid-column: 1 / -1;
-  order: 10;
+  grid-area: map;
   height: 220px;
 }
 
-/* camera buttons: only shown in 1-camera mode, for the cameras not loaded */
+/* camera buttons: only shown in 1-camera mode, one per camera, the loaded
+   one marked .current */
 .camph {
   display: none;
   grid-area: auto !important;
@@ -1284,17 +1301,26 @@ video {
   color: var(--v-accent-strong);
 }
 
-.camph.shown {
+.camph.shown,
+.camph.current {
   display: flex;
 }
 
-/* front and rear first, then the sides */
-.camph.frontview { order: 1; }
-.camph.backview { order: 2; }
-.camph.leftrepeaterview { order: 3; }
-.camph.rightrepeaterview { order: 4; }
-.camph.leftpillarview { order: 5; }
-.camph.rightpillarview { order: 6; }
+/* the camera being watched keeps its place, marked, not clickable */
+.camph.current {
+  border-color: var(--v-accent-border, var(--v-accent-strong));
+  background: var(--v-accent-soft);
+  color: var(--v-accent-strong);
+  box-shadow: inset 0 -3px 0 currentColor; /* a bar under the name, takes no width */
+  pointer-events: none;
+}
+
+.videoholder.onecam .camph.leftpillarview { grid-area: c-lp !important; }
+.videoholder.onecam .camph.frontview { grid-area: c-fr !important; }
+.videoholder.onecam .camph.rightpillarview { grid-area: c-rp !important; }
+.videoholder.onecam .camph.leftrepeaterview { grid-area: c-lr !important; }
+.videoholder.onecam .camph.backview { grid-area: c-bk !important; }
+.videoholder.onecam .camph.rightrepeaterview { grid-area: c-rr !important; }
 
 /* the pillars only have a place in the "pillars on the side" layout */
 .videoholder:not(.layout6) .camph.leftpillarview,
@@ -1664,6 +1690,14 @@ video {
   opacity: 1;
 }
 
+/* touch screens: hidden controls let taps through to the camera buttons
+   under them; a touch anywhere shows them (ontouchstart on the parent) */
+@media (hover: none) {
+  #videocontrols:not(.shown) {
+    pointer-events: none;
+  }
+}
+
 .settingsbutton {
   width: 22px;
   height: 100%;
@@ -1944,7 +1978,7 @@ video {
   </div>
 
   <div class="tab content7">
-    <div class="videoholderparent" style="width:100%;height:100%;" onmousemove="showcontrols()">
+    <div class="videoholderparent" style="width:100%;height:100%;" onmousemove="showcontrols()" ontouchstart="showcontrols()">
       <div class="navbar">
         <div class="noclips">Loading...</div>
         <div class="subnav">RecentClips
@@ -1995,7 +2029,7 @@ video {
         <video disableRemotePlayback playsinline id="backview" class="videogriditem backview" style="z-index:1;"></video>
         <canvas id="backviewfreeze" class="videogriditem backview" style="z-index:0;"></canvas>
 
-        <!-- 1-camera mode: a button for each camera that is not loaded -->
+        <!-- 1-camera mode: a button for each camera, placed by its position on the car -->
         <div class="videogriditem camph leftrepeaterview" onclick="focusCamera(0)" title="Watch the left repeater">Left repeater</div>
         <div class="videogriditem camph leftpillarview" onclick="focusCamera(1)" title="Watch the left pillar">Left pillar</div>
         <div class="videogriditem camph frontview" onclick="focusCamera(2)" title="Watch the front camera">Front</div>
@@ -3315,6 +3349,7 @@ class VideoSegment {
         unloadVideo(videoelems[i]);
       }
       placeholders[i].classList.toggle("shown", onecam && usable[i] != undefined && !load);
+      placeholders[i].classList.toggle("current", onecam && load);
       videoelems[i].classList.toggle("camactive", onecam && load);
       canvaselems[i].classList.toggle("camactive", onecam && load);
     }
