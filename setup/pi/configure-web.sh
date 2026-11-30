@@ -5,7 +5,10 @@ setup_progress "configuring nginx"
 # delete existing nginx fstab entries
 sed -i "/.*\/nginx tmpfs.*/d" /etc/fstab
 # and recreate them
-echo "tmpfs /var/log/nginx tmpfs nodev,nosuid 0 0" >> /etc/fstab
+# mode=0755: in a world-writable sticky dir (the tmpfs default, 1777) root may not
+# open the logs nginx hands to www-data when it reopens them (fs.protected_regular),
+# so nginx -t, reload and restart fail after the first log rotation
+echo "tmpfs /var/log/nginx tmpfs nodev,nosuid,mode=0755 0 0" >> /etc/fstab
 echo "tmpfs /var/lib/nginx tmpfs nodev,nosuid 0 0" >> /etc/fstab
 # only needed for initial setup, since systemd will create these automatically after that
 mkdir -p /var/log/nginx
