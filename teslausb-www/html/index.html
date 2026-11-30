@@ -1023,13 +1023,31 @@ video {
       "leftrepeaterview backview rightrepeaterview";
     justify-content: center;
   }
+  /* the map as wide as the videos (--vidw, set from the front video's width) */
   .videoholder.layout7 {
-    grid-template-columns: minmax(240px, 1fr) auto;
+    grid-template-columns: auto auto;
     grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "mapview infoview"
       "mapview frontview"
       "mapview backview";
+    justify-content: center;
+  }
+  /* the six-camera status cell takes the column's width, not its own: the
+     car status wraps onto three rows instead of widening the column */
+  .videoholder.layout6:not(.onecam) .infoview,
+  .videoholder.layout7:not(.onecam) .infoview {
+    width: 0;
+    min-width: 100%;
+    box-sizing: border-box;
+  }
+  .videoholder.layout6:not(.onecam) #telemetry:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    flex-basis: 100%;
+  }
+  .videoholder.layout6:not(.onecam) #telemetry .tm-right {
+    margin-left: 0;
   }
   /* no map for this clip: the videos alone, centred */
   .videoholder.layout7.nomapcell {
@@ -1043,6 +1061,9 @@ video {
   .videoholder.layout7 .mapview.videogriditem {
     height: 100%;
     width: 100%;
+  }
+  .videoholder.layout7 .mapview.videogriditem {
+    width: var(--vidw, 320px);
   }
 }
 
@@ -3821,6 +3842,17 @@ m.resizeHandler = function() {
   }
 }
 ro.observe(m);
+/* front over rear: the map beside the videos is as wide as they are */
+for (var vw of [document.getElementById('frontview'), document.getElementById('backview')]) {
+  vw.resizeHandler = function() {
+    var w = Math.max(document.getElementById('frontview').clientWidth,
+                     document.getElementById('backview').clientWidth);
+    if (w > 0) {
+      document.querySelector('.videoholder').style.setProperty('--vidw', w + 'px');
+    }
+  };
+  ro.observe(vw);
+}
 var t = document.getElementById('tickmarkscanvas');
 t.resizeHandler = function () {
   if (currentsequence != undefined) {
