@@ -12,7 +12,10 @@ GET cgi-bin/telemetry.py?f=<group>/<folder>/<file>.mp4
   sp speed m/s x10   st steering wheel angle deg x10 (positive = right)
   ac accelerator %   b brake   bl/br blinkers   g gear (0 P,1 D,2 R,3 N)
   ap autopilot (0 none, 1 FSD, 2 Autosteer, 3 TACC)
-No position data is returned. {"n":0} means no telemetry (or a bad request).
+Position for the Viewer's map, about once a second while the car has a fix:
+  gt sample time in ms   la/lo latitude/longitude, 5 decimals (~1 m)
+  hd heading deg (0 north, clockwise)   gn number of position samples
+{"n":0} means no telemetry (or a bad request).
 """
 import json
 import math
@@ -25,6 +28,7 @@ import urllib.parse
 ROOT = "/mutable/TeslaCam"
 NAME = re.compile(r"(RecentClips|SavedClips|SentryClips)/[0-9A-Za-z_-]+/[0-9A-Za-z_-]+\.mp4")
 STEP = 0.09          # keep a sample at most every 90 ms (frames are ~36/s)
+GPS_STEP = 1.0       # and a position at most once a second
 MAX_SAMPLES = 20000  # a 1-minute clip has ~2,200 frames
 
 
@@ -228,8 +232,23 @@ def number(v, scale):
     return round(v * scale)
 
 
+def position(d):
+    """(lat, lon, heading) from a decoded frame, or None without a fix."""
+    lat, lon = d.get(11), d.get(12)
+    if not isinstance(lat, float) or not isinstance(lon, float):
+        return None
+    if not (math.isfinite(lat) and math.isfinite(lon)) or not (abs(lat) <= 90 and abs(lon) <= 180):
+        return None
+    if lat == 0 and lon == 0:
+        return None
+    hd = d.get(13)
+    hd = round(hd) % 360 if isinstance(hd, float) and math.isfinite(hd) else 0
+    return round(lat, 5), round(lon, 5), hd
+
+
 def telemetry(path):
-    out = {k: [] for k in ("t", "sp", "st", "ac", "b", "bl", "br", "g", "ap")}
+    out = {k: [] for k in ("t", "sp", "st", "ac", "b", "bl", "br", "g", "ap", "gt", "la", "lo", "hd")}
+    last_gps = -GPS_STEP
     with open(path, "rb") as f:
         f.seek(0, 2)
         moov = child(f, 0, f.tell(), b"moov")
@@ -249,6 +268,12 @@ def telemetry(path):
                 d = decode(raw)
                 flags = [int(bool(d.get(n))) for n in (9, 7, 8)]
                 t = times[i] / scale
+                pos = position(d) if t - last_gps >= GPS_STEP else None
+                if pos:
+                    last_gps = t
+                    out["gt"].append(round(t * 1000))
+                    for key, v in zip(("la", "lo", "hd"), pos):
+                        out[key].append(v)
                 if t - last < STEP:
                     # a skipped frame's brake and blinkers count for the
                     # sample on screen at that moment
@@ -265,7 +290,8 @@ def telemetry(path):
                 out[key].append(v)
             for key, v in zip(("b", "bl", "br"), flags):
                 out[key].append(v)
-    out["v"] = 1
+    out["v"] = 2
+    out["gn"] = len(out["gt"])
     out["n"] = len(out["t"])
     return out if out["n"] else {"n": 0}
 

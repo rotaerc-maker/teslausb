@@ -150,6 +150,35 @@ iframe {
   border: 0;
 }
 
+/* live map (Leaflet) covers the event map while the clip has a position */
+.mapview {
+  position: relative;
+}
+
+#livemap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  border-radius: var(--r-md);
+}
+
+#livemap[hidden] {
+  display: none;
+}
+
+/* layouts whose map cell has no height of its own (the mobile layout's row) */
+.mapview.live {
+  min-height: 220px;
+}
+
+.carmarker svg {
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));
+}
+
 /* ==== Header and tab bar ==== */
 .tabholder {
   position: relative;
@@ -2043,6 +2072,8 @@ video {
 
         <div class="videogriditem mapview" style="margin:0px;z-index:0;">
           <iframe id="sentrymap"></iframe>
+          <!-- the car's position from the clip's telemetry, over the event map -->
+          <div id="livemap" hidden></div>
         </div>
 
         <video disableRemotePlayback playsinline id="backview" class="videogriditem backview" style="z-index:1;"></video>
@@ -3240,6 +3271,11 @@ function showTelemetry() {
       }
     }
   }
+  try {
+    showLiveMap(seg, d, v);
+  } catch (e) {
+    // a map problem must not stop the car status bar
+  }
   if (k < 0) {
     // while the next minute loads (or in a short gap) keep the row's space so
     // the layout doesn't jump; drop it only for clips without telemetry
@@ -3266,6 +3302,119 @@ function showTelemetry() {
   box.querySelector('.tm-right').classList.toggle("on", d.br[k] == 1);
   box.querySelector('.tm-brake').classList.toggle("on", d.b[k] == 1);
   box.querySelector('.tm-pedal i').style.width = Math.min(Math.max(d.ac[k], 0), 100) + '%';
+}
+
+/* live map: where the car is, from the clip's telemetry (gt/la/lo/hd, about
+   once a second), on OpenStreetMap tiles. Leaflet loads the first time a
+   clip has a position. The minute's route is drawn and the car marker moves
+   and turns with playback; the map follows when the car nears its edge. */
+var live = {map: null, loading: false, data: null, line: null, car: null, on: false};
+
+function loadLeaflet() {
+  live.loading = true;
+  var css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = 'leaflet/leaflet.css';
+  document.head.appendChild(css);
+  var js = document.createElement('script');
+  js.src = 'leaflet/leaflet.js';
+  js.onerror = function() {
+    js.remove();
+    setTimeout(function() { live.loading = false; }, 10000);  // try again in 10 s
+  };
+  document.head.appendChild(js);
+}
+
+/* show or hide the map's row (layouts 6 and 7, data saver): it is shown
+   for an event's location (onMapResize) or while the live map is on */
+function updateMapSpace() {
+  var mv = document.querySelector('.videoholder .mapview');
+  mv.classList.toggle("nomap", !(mv.eventloc || live.on));
+}
+
+function setLiveMap(on) {
+  if (live.on == on) {
+    return;
+  }
+  live.on = on;
+  var el = document.getElementById('livemap');
+  el.hidden = !on;
+  el.parentElement.classList.toggle("live", on);
+  updateMapSpace();
+  if (on && live.map) {
+    live.map.invalidateSize();
+  }
+}
+
+function showLiveMap(seg, d, v) {
+  if (seg && (!seg.readytoplay || d === null)) {
+    return;  // the minute is loading: keep what is shown
+  }
+  if (!seg || !d || !(d.gn > 0) || !v.hasAttribute('src')) {
+    setLiveMap(false);  // no position in this clip (parked, older firmware)
+    return;
+  }
+  if (typeof L === 'undefined') {
+    if (!live.loading) {
+      loadLeaflet();
+    }
+    return;
+  }
+  var el = document.getElementById('livemap');
+  if (!live.map) {
+    el.hidden = false;
+    live.map = L.map(el, {zoomControl: true, attributionControl: true, scrollWheelZoom: 'center'});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
+    }).addTo(live.map);
+    live.line = L.polyline([], {color: '#3b82f6', weight: 4, opacity: .8}).addTo(live.map);
+    live.car = L.marker([d.la[0], d.lo[0]], {
+      interactive: false,
+      icon: L.divIcon({
+        className: 'carmarker', iconSize: [26, 26], iconAnchor: [13, 13],
+        html: '<svg viewBox="-12 -12 24 24" width="26" height="26"><path d="M0 -10 L7 8 L0 4 L-7 8 Z" fill="#f97316" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>'
+      })
+    }).addTo(live.map);
+    live.map.setView([d.la[0], d.lo[0]], 16);
+    new ResizeObserver(function() { live.map.invalidateSize(); }).observe(el);
+  }
+  setLiveMap(true);
+  if (live.data !== d) {
+    // a new minute: draw its route
+    live.data = d;
+    var pts = [];
+    for (var i = 0; i < d.gn; i++) {
+      pts.push([d.la[i], d.lo[i]]);
+    }
+    live.line.setLatLngs(pts);
+  }
+  // the position at the watched camera's time, between the two samples around it
+  var t = v.currentTime * 1000;
+  var lo = 0, hi = d.gn - 1;
+  while (lo < hi) {
+    var mid = (lo + hi + 1) >> 1;
+    if (d.gt[mid] <= t) { lo = mid; } else { hi = mid - 1; }
+  }
+  var lat = d.la[lo], lon = d.lo[lo], hd = d.hd[lo];
+  if (lo + 1 < d.gn && t > d.gt[lo]) {
+    var f = Math.min((t - d.gt[lo]) / (d.gt[lo + 1] - d.gt[lo]), 1);
+    lat += (d.la[lo + 1] - lat) * f;
+    lon += (d.lo[lo + 1] - lon) * f;
+    hd += ((d.hd[lo + 1] - hd + 540) % 360 - 180) * f;  // the short way round
+  }
+  var pos = L.latLng(lat, lon);
+  live.car.setLatLng(pos);
+  var svg = live.car.getElement() && live.car.getElement().querySelector('svg');
+  if (svg) {
+    svg.style.transform = 'rotate(' + Math.round(hd) + 'deg)';
+  }
+  // follow only while the car moves, and never against a drag
+  if (!live.map.dragging.moving() && !(live.last && pos.equals(live.last)) &&
+      !live.map.getBounds().pad(-0.2).contains(pos)) {
+    live.map.panTo(pos, {animate: false});
+  }
+  live.last = pos;
 }
 
 requestAnimationFrame(telemetryFrame);
@@ -3736,8 +3885,10 @@ class VideoSequence {
     var jp = this.currentJson();
     var haveloc = jp != undefined && jp.est_lat != undefined && jp.est_lon != undefined;
     // the pillars layout and data saver drop the map's space when there is
-    // no location; showing it again resizes the map, which calls this again
-    m.parentElement.classList.toggle("nomap", !haveloc);
+    // no location (and no live map); showing it again resizes the map,
+    // which calls this again
+    m.parentElement.eventloc = haveloc;
+    updateMapSpace();
     if (haveloc) {
       var url = "https://www.bing.com/maps/embed?w=" + m.clientWidth + "&h=" + m.clientHeight +
                 "&cp=" + jp.est_lat + "~" + jp.est_lon + "&lvl=18&typ=d&sty=h&src=SHELL&FORM=MBEDV8";
