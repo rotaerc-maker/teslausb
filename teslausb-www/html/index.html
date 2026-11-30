@@ -1050,19 +1050,19 @@ video {
     margin-left: 0;
   }
   /* no map for this clip: the videos alone, centred */
-  .videoholder.layout7.nomapcell {
+  .videoholder.layout7.nomapcell:not(.onecam) {
     grid-template-columns: auto;
     grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: "infoview" "frontview" "backview";
     justify-content: center;
   }
   /* the map fills its cell (not the 240px of the stacked layouts) */
-  .videoholder.layout6 .mapview.videogriditem,
-  .videoholder.layout7 .mapview.videogriditem {
+  .videoholder.layout6:not(.onecam) .mapview.videogriditem,
+  .videoholder.layout7:not(.onecam) .mapview.videogriditem {
     height: 100%;
     width: 100%;
   }
-  .videoholder.layout7 .mapview.videogriditem {
+  .videoholder.layout7:not(.onecam) .mapview.videogriditem {
     width: var(--vidw, 320px);
   }
 }
@@ -1391,6 +1391,25 @@ video {
 .videoholder.onecam .mapview {
   grid-area: map;
   height: 220px;
+}
+
+/* wide screens: the map on the left, as wide as the video, buttons and info
+   on the right (phones, and clips without a map, keep the stacked view) */
+@media screen and (min-width: 825px) {
+  .videoholder.onecam:not(.nomapcell) {
+    grid-template-columns: minmax(0, 3fr) repeat(3, minmax(0, 1fr));
+    grid-template-areas: "map main main main" "map info info info"
+                         "map c-lr c-fr c-rr" "map c-lr c-bk c-rr";
+  }
+  .videoholder.onecam.layout6:not(.nomapcell) {
+    grid-template-areas: "map main main main" "map info info info"
+                         "map c-lp c-fr c-rp" "map c-lr c-bk c-rr";
+  }
+  .videoholder.onecam:not(.nomapcell) .mapview {
+    height: auto;
+    min-height: 220px;
+    align-self: stretch;
+  }
 }
 
 /* camera buttons: only shown in 1-camera mode, one per camera, the loaded
