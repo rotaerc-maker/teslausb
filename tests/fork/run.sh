@@ -58,6 +58,7 @@ hold_unsettled_files "$T/list"
 check "recent clip held, no early re-check" "0 false" "$(wc -l < "$T/list") $RECHECK_SOON"
 
 # --- the hold runs on arrival cycles too (SETTLE_CHECK=true, RECHECK=false)
+# shellcheck disable=SC2016  # a sed pattern, $ is literal
 gate_block=$(sed -n '/^  if \[ "\$SETTLE_CHECK" = true \]/,/^  fi/p' run/archiveloop)
 printf '%s\n' "SentryClips/E2/b.mp4" "SavedClips/E1/a.mp4" > "$T/list"
 sentrylist=$T/list RECHECK=false SETTLE_CHECK=true RECHECK_SOON=false
