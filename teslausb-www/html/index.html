@@ -992,17 +992,116 @@ video {
   }
 }
 
-.videoholder.layout6 .mapview {
+/* 2- and 3-camera layouts (7-10, class .fewcams): only the cameras shown are
+   downloaded (layoutCameras), for slow links. Date and time on top, the map
+   under the cameras. Data saver, further down, wins when it is on. */
+.videoholder.fewcams {
+  gap: 4px;
+}
+
+.videoholder.layout7 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "infoview infoview"
+    "frontview backview"
+    "mapview mapview";
+}
+
+.videoholder.layout8 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "infoview infoview"
+    "leftrepeaterview rightrepeaterview"
+    "mapview mapview";
+}
+
+/* fr columns, not the base 33% 34% 33%, so the gap doesn't make it too wide */
+.videoholder.layout9 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    "infoview infoview infoview"
+    "leftrepeaterview frontview rightrepeaterview"
+    "mapview mapview mapview";
+}
+
+.videoholder.layout10 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    "infoview infoview infoview"
+    "rightrepeaterview backview leftrepeaterview"
+    "mapview mapview mapview";
+}
+
+/* phones: front (or rear) full width, the repeaters side by side */
+@media screen and (max-width: 824px) {
+  .videoholder.fewcams {
+    align-content: start;
+    padding-bottom: 100px; /* the last row can scroll above the controls */
+    box-sizing: border-box;
+  }
+  .videoholder.layout7 {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "infoview" "frontview" "backview" "mapview";
+  }
+  .videoholder.layout9 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "infoview infoview"
+      "frontview frontview"
+      "leftrepeaterview rightrepeaterview"
+      "mapview mapview";
+  }
+  .videoholder.layout10 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "infoview infoview"
+      "backview backview"
+      "rightrepeaterview leftrepeaterview"
+      "mapview mapview";
+  }
+}
+
+/* the cameras a layout leaves out take no space (they aren't loaded); written
+   out in full, as older car browsers have no :is() */
+.videoholder.layout7:not(.onecam) .leftrepeaterview:not(.camph),
+.videoholder.layout7:not(.onecam) .rightrepeaterview:not(.camph),
+.videoholder.layout7:not(.onecam) .leftpillarview:not(.camph),
+.videoholder.layout7:not(.onecam) .rightpillarview:not(.camph),
+.videoholder.layout8:not(.onecam) .frontview:not(.camph),
+.videoholder.layout8:not(.onecam) .backview:not(.camph),
+.videoholder.layout8:not(.onecam) .leftpillarview:not(.camph),
+.videoholder.layout8:not(.onecam) .rightpillarview:not(.camph),
+.videoholder.layout9:not(.onecam) .backview:not(.camph),
+.videoholder.layout9:not(.onecam) .leftpillarview:not(.camph),
+.videoholder.layout9:not(.onecam) .rightpillarview:not(.camph),
+.videoholder.layout10:not(.onecam) .frontview:not(.camph),
+.videoholder.layout10:not(.onecam) .leftpillarview:not(.camph),
+.videoholder.layout10:not(.onecam) .rightpillarview:not(.camph) {
+  display: none;
+}
+
+/* a minute with none of the layout's cameras plays another one (select):
+   show it full width where the cameras go */
+.videoholder.fewcams:not(.onecam) .camfallback:not(.camph) {
+  display: block;
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.videoholder.layout6 .mapview,
+.videoholder.fewcams .mapview {
   height: 240px;
 }
 
 .videoholder.layout6 .mapview.nomap,
+.videoholder.fewcams .mapview.nomap,
 .videoholder.onecam .mapview.nomap {
   display: none;
 }
 
-/* date and time on one slim row (pillars layout and data saver) */
+/* date and time on one slim row (pillars, 2- and 3-camera layouts, data saver) */
 .videoholder.layout6 .infoview,
+.videoholder.fewcams .infoview,
 .videoholder.onecam .infoview {
   display: flex;
   flex-wrap: wrap;
@@ -1013,11 +1112,13 @@ video {
 }
 
 .videoholder.layout6 .infoview > div,
+.videoholder.fewcams .infoview > div,
 .videoholder.onecam .infoview > div {
   margin: 0 !important;
 }
 
 .videoholder.layout6 #currenttime,
+.videoholder.fewcams #currenttime,
 .videoholder.onecam #currenttime {
   font-size: 18px;
 }
@@ -1163,7 +1264,7 @@ video {
 
 #layouts.subnav-content .dropdownitem {
   width: 164px;
-  height: 36px;
+  min-height: 36px; /* a long label may take a third line */
 }
 
 #layouts.subnav-content .dropdownitem.selected {
@@ -1225,9 +1326,10 @@ video {
   box-sizing: border-box;
 }
 
-/* layouts 3 and 5 put the car's right side on the left */
+/* layouts 3, 5 and 10 put the car's right side on the left */
 .videoholder.onecam.layout3,
-.videoholder.onecam.layout5 {
+.videoholder.onecam.layout5,
+.videoholder.onecam.layout10 {
   grid-template-areas: "main main main" "info info info"
                        "c-rr c-fr c-lr" "c-rr c-bk c-lr" "map map map";
 }
@@ -2002,6 +2104,11 @@ video {
             <div class="dropdownitem layoutitem" onclick="setLayout(4)">Mobile layout,<br>mirrored</div>
             <div class="dropdownitem layoutitem" onclick="setLayout(5)">Mobile layout,<br>looking back</div>
             <div class="dropdownitem layoutitem pillar" onclick="setLayout(6)">Pillars on the side</div>
+            <!-- fewer cameras: only the ones shown are downloaded -->
+            <div class="dropdownitem layoutitem" onclick="setLayout(7)">Front and rear,<br>mirrored (2 cameras)</div>
+            <div class="dropdownitem layoutitem" onclick="setLayout(8)">Left and right repeaters,<br>mirrored (2 cameras)</div>
+            <div class="dropdownitem layoutitem" onclick="setLayout(9)">Front with repeaters,<br>mirrored (3 cameras)</div>
+            <div class="dropdownitem layoutitem" onclick="setLayout(10)">Rear with repeaters,<br>looking back (3 cameras)</div>
             <div id="camsbtn" class="dropdownitem camsbtn" onclick="toggleOneCam()">Data saver off<br>(all cameras)</div>
           </div>
         </div>
@@ -2180,6 +2287,8 @@ function setLayout(layout) {
   var rightpillarview = document.getElementById("rightpillarview");
   var backview = document.getElementById("backview");
   var videogrid = document.querySelector(".videoholder");
+  // localStorage gives a string (or null, which ends up as the default)
+  layout = Number(layout);
 
   if (layout == 3 || layout == 5 || layout == 6) {
     leftrepeaterview.classList.remove("flipped");
@@ -2211,6 +2320,18 @@ function setLayout(layout) {
   } else if (layout == 6) {
     // map-front-info on top, pillars on the side, repeaters and rear on bottom
     videogrid.classList="videoholder layout6";
+  } else if (layout >= 7 && layout <= 10) {
+    // 2 or 3 cameras (layoutCameras): 7-9 mirrored, 10 looking back
+    if (layout != 10) {
+      leftrepeaterview.classList.add("flipped");
+      rightrepeaterview.classList.add("flipped");
+      backview.classList.add("flipped");
+    } else {
+      leftrepeaterview.classList.remove("flipped");
+      rightrepeaterview.classList.remove("flipped");
+      backview.classList.remove("flipped");
+    }
+    videogrid.classList="videoholder fewcams layout" + layout;
   } else {
     layout = 3;
     // (default) map-front-info on top, right-rear-left on bottom
@@ -2219,9 +2340,12 @@ function setLayout(layout) {
   // the line above reset the class list; onecam is still undefined on the
   // first call at page load, applyOneCamClass() runs again once it is set
   videogrid.classList.toggle("onecam", onecam === true);
-  // pillars only load in layout 6 (see select and activeCamIndex)
-  var pillarchange = (currentLayout == 6) != (layout == 6) &&
-                     (!onecam || focuscam == "leftpillar" || focuscam == "rightpillar");
+  // reload when a different set of cameras is to be loaded: in all-cameras
+  // mode the layout's own set (layoutCameras); in data saver only a focused
+  // pillar changes, as pillars load only in layout 6 (activeCamIndex)
+  var camchange = onecam ?
+    (currentLayout == 6) != (layout == 6) && (focuscam == "leftpillar" || focuscam == "rightpillar") :
+    layoutCameras(currentLayout).join() != layoutCameras(layout).join();
   currentLayout = layout;
   localStorageSet("layout", layout);
 
@@ -2259,8 +2383,21 @@ function setLayout(layout) {
     }, 50);
   }
 
-  if (pillarchange) {
+  if (camchange) {
     reloadCurrentSegment();
+  }
+}
+
+/* the cameras (videoelems indexes: 0 left repeater, 1 left pillar, 2 front,
+   3 right repeater, 4 right pillar, 5 rear) a layout loads in all-cameras mode */
+function layoutCameras(layout) {
+  switch (layout) {
+    case 6: return [0, 1, 2, 3, 4, 5];
+    case 7: return [2, 5];
+    case 8: return [0, 3];
+    case 9: return [0, 2, 3];
+    case 10: return [0, 3, 5];
+    default: return [0, 2, 3, 5];
   }
 }
 
@@ -3488,11 +3625,19 @@ class VideoSegment {
         active = activeCamIndex(files);
       }
     }
+    var shown = layoutCameras(currentLayout);
+    // a minute with none of the layout's cameras (say only the front, in the
+    // repeaters layout) plays the first camera it has rather than nothing
+    var fallback = -1;
+    if (!onecam && !shown.some(i => files[i] != undefined)) {
+      fallback = files.findIndex(f => f != undefined);
+      shown = [fallback];
+    }
     var loaded = [];
     for (var i = 0; i < 6; i++) {
-      // all-cameras mode skips the pillars (1 and 4) unless layout 6 shows them
+      // all-cameras mode loads only the layout's cameras (layoutCameras)
       var load = files[i] != undefined &&
-                 (onecam ? i == active : currentLayout == 6 || (i != 1 && i != 4));
+                 (onecam ? i == active : shown.includes(i));
       if (load) {
         loaded.push(i);
         videoelems[i].src = videourl(prefix + files[i]);
@@ -3503,6 +3648,8 @@ class VideoSegment {
       placeholders[i].classList.toggle("current", onecam && load);
       videoelems[i].classList.toggle("camactive", onecam && load);
       canvaselems[i].classList.toggle("camactive", onecam && load);
+      videoelems[i].classList.toggle("camfallback", i == fallback);
+      canvaselems[i].classList.toggle("camfallback", i == fallback);
     }
 
     this.numangles = 0;
