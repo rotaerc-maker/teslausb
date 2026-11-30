@@ -472,20 +472,8 @@ iframe {
     height: calc(100% - 50px);
   }
 
-  /* pillars layout on wide screens: the two camera rows share the height,
-     each video as tall as its row; info on top, map (if any) at the bottom */
-  .videoholder.layout6,
-  .videoholder.layout7 {
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-columns: auto auto auto;
-    justify-content: center;
-  }
-
-  /* front over rear: one column, both fit the height */
-  .videoholder.layout7 {
-    grid-template-columns: auto;
-  }
-
+  /* layouts 6 and 7 on wide screens: each video as tall as its row (the
+     grids are in the second wide-screen block, after the layouts) */
   .videoholder.layout6 .videogriditem,
   .videoholder.layout7 .videogriditem {
     height: 100%;
@@ -985,27 +973,89 @@ video {
     "mapview mapview infoview infoview";
 }
 
-/* 6: six cameras with no empty cells, the pillars beside the front and the
-   repeaters beside the rear */
+/* 6: all cameras, 3 x 3 on wide screens: the map, the bumper camera (newer
+   cars; a note on older ones) and the car status on top, the pillars beside
+   the front, the repeaters beside the rear */
 .videoholder.layout6 {
-  grid-template-areas:
-    "infoview infoview infoview"
-    "leftpillarview frontview rightpillarview"
-    "leftrepeaterview backview rightrepeaterview"
-    "mapview mapview mapview";
   gap: 4px;
 }
 
-/* 7: front on top, rear below (2 cameras); the columns are set per screen
-   width (wide screens: both fit the height, centred) */
+/* 7: front on top, rear below (2 cameras), the map on their left on wide
+   screens */
 .videoholder.layout7 {
-  grid-template-areas: "infoview" "frontview" "backview" "mapview";
   gap: 4px;
+}
+
+/* the bumper camera's place in layout 6: no Tesla clip has one yet, so it
+   holds a note (older cars, like a 2023 Model Y, have no bumper camera) */
+.bumperview {
+  grid-area: bumperview;
+  display: none;
+}
+
+.videoholder.layout6:not(.onecam) .bumperview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px;
+  box-sizing: border-box;
+  border: 1px dashed var(--v-border);
+  border-radius: var(--r-md);
+  color: var(--v-text);
+  text-align: center;
+  font: 600 14px/1.3 var(--font);
+}
+
+.bumperview small {
+  font-weight: 400;
+  opacity: .7;
+}
+
+@media screen and (min-width: 825px) {
+  .videoholder.layout6 {
+    grid-template-columns: auto auto auto;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "mapview bumperview infoview"
+      "leftpillarview frontview rightpillarview"
+      "leftrepeaterview backview rightrepeaterview";
+    justify-content: center;
+  }
+  .videoholder.layout7 {
+    grid-template-columns: minmax(240px, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "mapview infoview"
+      "mapview frontview"
+      "mapview backview";
+  }
+  /* no map for this clip: the videos alone, centred */
+  .videoholder.layout7.nomapcell {
+    grid-template-columns: auto;
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "infoview" "frontview" "backview";
+    justify-content: center;
+  }
+  /* the map fills its cell (not the 240px of the stacked layouts) */
+  .videoholder.layout6 .mapview.videogriditem,
+  .videoholder.layout7 .mapview.videogriditem {
+    height: 100%;
+    width: 100%;
+  }
 }
 
 /* phones: layout 6 with the front full width, the pillars and repeaters two
-   per row, the rear centred; both scroll above the fixed controls */
+   per row, the rear centred, no bumper note; layout 7 stacked; both scroll
+   above the fixed controls */
 @media screen and (max-width: 824px) {
+  .videoholder.layout7 {
+    grid-template-areas: "infoview" "frontview" "backview" "mapview";
+  }
+  .videoholder.layout6:not(.onecam) .bumperview {
+    display: none;
+  }
   .videoholder.layout6 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-areas:
@@ -2087,6 +2137,10 @@ video {
         <div class="videogriditem camph rightpillarview" onclick="focusCamera(4)" title="Watch the right pillar">Right pillar</div>
         <div class="videogriditem camph backview" onclick="focusCamera(5)" title="Watch the rear camera">Rear</div>
 
+        <!-- layout 6: the bumper camera's place; Tesla's dashcam saves six
+             cameras, so for now this is a note -->
+        <div class="videogriditem bumperview">No bumper camera video<small>This may be an older Tesla without a bumper camera</small></div>
+
         <div id="infoholder" class="videogriditem infoview" style="margin-left:12px;color:white;">
           <div id="sequencelocation" style="margin-top:8px;margin-bottom:8px;"></div>
           <div id="segmentname" style="margin-top:8px;margin-bottom:8px;"></div>
@@ -2245,6 +2299,8 @@ function setLayout(layout) {
   // the line above reset the class list; onecam is still undefined on the
   // first call at page load, applyOneCamClass() runs again once it is set
   videogrid.classList.toggle("onecam", onecam === true);
+  // ... and nomapcell, which updateMapSpace sets again
+  updateMapSpace();
   // reload when a different set of cameras is to be loaded: in all-cameras
   // mode the layout's own set (layoutCameras); in data saver only a focused
   // pillar changes, as pillars load only in layout 6 (activeCamIndex)
@@ -3329,7 +3385,10 @@ function loadLeaflet() {
    for an event's location (onMapResize) or while the live map is on */
 function updateMapSpace() {
   var mv = document.querySelector('.videoholder .mapview');
-  mv.classList.toggle("nomap", !(mv.eventloc || live.on));
+  var none = !(mv.eventloc || (typeof live !== 'undefined' && live.on));
+  mv.classList.toggle("nomap", none);
+  // layout 7 drops the map's column too
+  mv.parentElement.classList.toggle("nomapcell", none);
 }
 
 function setLiveMap(on) {
