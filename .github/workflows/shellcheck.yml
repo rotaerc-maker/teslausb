@@ -20,6 +20,23 @@ jobs:
         run: |
           cd "${GITHUB_WORKSPACE}"
           bash tests/fork/run.sh
+      - name: Check index.html inline script
+        shell: bash
+        run: |
+          cd "${GITHUB_WORKSPACE}"
+          f=teslausb-www/html/index.html
+          if [ "$(grep -c '^<script>$' "$f")" != 1 ] || [ "$(grep -c '^</script>$' "$f")" != 1 ]
+          then
+            echo "expected exactly one inline <script> block in $f"
+            exit 1
+          fi
+          sed -n '/^<script>$/,/^<\/script>$/p' "$f" | sed '1d;$d' > "${RUNNER_TEMP}/index-inline.js"
+          node --check "${RUNNER_TEMP}/index-inline.js"
+      - name: Check telemetry.py
+        shell: bash
+        run: |
+          cd "${GITHUB_WORKSPACE}"
+          python3 -m py_compile teslausb-www/html/cgi-bin/telemetry.py
       - name: Run web login tests
         shell: bash
         run: |

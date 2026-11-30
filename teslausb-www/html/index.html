@@ -1871,7 +1871,7 @@ video {
     <div class="logpane">
       <div class="logbar">
         <span class="logtitle">Archiveloop log</span>
-        <button class="group1" id="aldwnbtn" onclick="download('archiveloop.log', document.getElementById('archivelooppre').textContent);">Download archiveloop log</button>
+        <button class="group1" id="aldwnbtn" onclick="downloadurl('archiveloop.log', 'archiveloop.log');">Download archiveloop log</button>
       </div>
       <pre class="mypre" id="archivelooppre">Loading...</pre>
     </div>
@@ -1881,7 +1881,7 @@ video {
     <div class="logpane">
       <div class="logbar">
         <span class="logtitle">Setup log</span>
-        <button class="group1" id="sudwnbtn" onclick="download('teslausb-headless-setup.log', document.getElementById('setuplogpre').textContent);">Download setup log</button>
+        <button class="group1" id="sudwnbtn" onclick="downloadurl('teslausb-headless-setup.log', 'teslausb-headless-setup.log');">Download setup log</button>
       </div>
       <pre class="mypre" id="setuplogpre">Loading...</pre>
     </div>
@@ -1928,7 +1928,7 @@ video {
       <div class="toolcards">
         <div class="toolcard">
           <div class="toolcard-title">Drives &amp; archive</div>
-          <div class="toolrow"><button class="group2" id="toggledrives" onclick="toggledrivesfunc();">...</button></div>
+          <div class="toolrow"><button class="group2" id="toggledrives" onclick="toggledrivesfunc();">...</button><span id="toggledrivestext" class="toolmsg"></span></div>
           <div class="toolrow"><button class="group2 primary" onclick="syncfunc();" title="Runs the same check as the timer: the drive stays connected to the car">Upload new clips now</button><span id="synctext" class="toolmsg"></span></div>
         </div>
         <div class="toolcard">
@@ -2294,6 +2294,27 @@ function download(filename, text) {
   document.body.removeChild(elem);
 }
 
+/* save the file as it is on the Pi, not what the page shows of it */
+function downloadurl(filename, url) {
+  var elem = document.createElement('a');
+  elem.setAttribute('href', cachebustingurl(url));
+  elem.setAttribute('download', filename);
+  elem.style.display = 'none';
+  document.body.appendChild(elem);
+  elem.click();
+  document.body.removeChild(elem);
+}
+
+/* run fn once, the first time the tab with radio button <id> is shown */
+function ontabfirstopen(id, fn) {
+  var tab = document.getElementById(id);
+  if (tab.checked) {
+    fn();
+    return;
+  }
+  tab.addEventListener('change', function() { fn(); }, {once: true});
+}
+
 function cachebustingurl(url) {
   return url + '?' + Math.random();
 }
@@ -2349,25 +2370,43 @@ function starttailing({url, pre, button}) {
         newreq.open('GET', cachebustingurl(url));
         newreq.onreadystatechange = function () {
           if (newreq.readyState === 4) {
-            if (newreq.status === 200) {
-              var len=pre.textContent.length;
-              var lastshown=pre.textContent.substring(len-200,len);
-              var newpos=newreq.responseText.indexOf(lastshown);
-              if (newpos > 0) {
-                pre.tailcorrection=-(len-(newpos+200));
-                starttailing({url:url, pre:pre, button:button});
-                return;
-              }
+            if (newreq.status !== 200) {
+              /* network error: try again later */
+              log('could not read file "' + url + '", status: ' + newreq.status);
+              setTimeout(function() {
+                                      starttailing({url:url, pre:pre, button:button});
+                                    }, 5000);
+              return;
             }
-            log('could not read file "' + url + '", status: ' + request.status);
+            var len=pre.textContent.length;
+            var lastshown=pre.textContent.substring(len-200,len);
+            var newpos=newreq.responseText.indexOf(lastshown);
+            if (newpos > 0) {
+              pre.tailcorrection=-(len-(newpos+200));
+              starttailing({url:url, pre:pre, button:button});
+              return;
+            }
+            log('end of shown log not found in "' + url + '", reloading');
             pre.textContent="Attempting refresh..."
             pre.tailcorrection=0;
             readfile({url:url, pre:pre.id, button:button, tail:true});
           }
         }
         newreq.send();
+      } else if (request.status === 200) {
+        /* the Range was not used (e.g. the log was empty, so it was
+           invalid) and this is the whole file: show it and tail on */
+        pre.textContent = request.responseText;
+        pre.tailcorrection = 0;
+        setTimeout(function() {
+                                starttailing({url:url, pre:pre, button:button});
+                              }, 500);
       } else {
+        /* a dropped request (status 0) or a server error: keep tailing */
         log('unexpected status: ' + request.status);
+        setTimeout(function() {
+                                starttailing({url:url, pre:pre, button:button});
+                              }, 5000);
       }
     }
   }
@@ -2435,10 +2474,22 @@ function callcgi(url) {
 }
 
 function syncfunc() {
-  callcgi('cgi-bin/trigger_sync.sh');
   var msg=document.getElementById('synctext');
-  msg.textContent="Checking now; a clip saved in the last few minutes follows about 5 minutes later";
-  setTimeout(function() { msg.textContent=""; }, 8000);
+  var request = new XMLHttpRequest();
+  request.open('GET', cachebustingurl('cgi-bin/trigger_sync.sh'));
+  request.timeout = 15000;
+  request.onreadystatechange = function () {
+    if (request.readyState === 4) {
+      if (request.status === 200) {
+        msg.textContent="Checking now; a clip saved in the last few minutes follows about 5 minutes later";
+      } else {
+        msg.textContent="Could not reach the Pi, try again";
+      }
+      clearTimeout(msg.resetter);
+      msg.resetter = setTimeout(function() { msg.textContent=""; }, 8000);
+    }
+  }
+  request.send();
 }
 
 class Speedometer {
@@ -2757,12 +2808,62 @@ function dayNameFromDateString(datestr) {
   return dayNameFormat.format(d);
 }
 
+var toggledrivesarmed = false;
+var toggledrivesresetter;
+function resettogglebutton(button) {
+  clearTimeout(toggledrivesresetter);
+  toggledrivesarmed = false;
+  if (button.drives_active == "yes") {
+    button.innerText = "Disconnect drives from host";
+  } else if (button.drives_active == "no") {
+    button.innerText = "Connect drives to host";
+  }
+}
+
 function toggledrivesfunc() {
-  callcgi('cgi-bin/toggledrives.sh');
+  var button = document.getElementById("toggledrives");
+  var msg = document.getElementById("toggledrivestext");
+  /* disconnecting stops the car's recording: ask for a second tap,
+     also while the state is not known yet */
+  if (button.drives_active != "no" && !toggledrivesarmed) {
+    toggledrivesarmed = true;
+    button.innerText = "Tap again to disconnect (car stops recording)";
+    toggledrivesresetter = setTimeout(function() { resettogglebutton(button); }, 10000);
+    return;
+  }
+  resettogglebutton(button);
+  /* no second request while this one runs: a re-tap could undo it */
+  button.disabled = true;
+  var request = new XMLHttpRequest();
+  request.open('GET', cachebustingurl('cgi-bin/toggledrives.sh'));
+  request.onreadystatechange = function () {
+    if (request.readyState === 4) {
+      button.disabled = false;
+      if (request.status === 200) {
+        /* state unknown until the next status poll: a tap before
+           then needs the confirming second tap */
+        button.drives_active = undefined;
+      }
+      if (request.status === 409) {
+        msg.textContent = "The Pi is using the drive right now, try again in a minute";
+      } else if (request.status !== 200) {
+        msg.textContent = "Could not reach the Pi, try again";
+      } else {
+        msg.textContent = "";
+        return;
+      }
+      clearTimeout(msg.resetter);
+      msg.resetter = setTimeout(function() { msg.textContent=""; }, 8000);
+    }
+  }
+  request.send();
 }
 
 var statusvals;
 const max_status_age = 4000;
+var statuspolling = false;
+var statusinflight = false;
+var statusfailedat = 0;
 
 function updateuptimeonly() {
   if (statusvals != undefined) {
@@ -2771,7 +2872,9 @@ function updateuptimeonly() {
     var uptimediv = document.querySelector(".status_uptime");
     uptimediv.innerText = "Uptime: " + uptimeString(uptime);
   }
-  if (statusvals != undefined && status_age >= max_status_age) {
+  /* one status.sh at a time; after a failed one (also the first), wait 5 s */
+  if ((statusvals == undefined || status_age >= max_status_age) &&
+      !statusinflight && Date.now() - statusfailedat >= 5000) {
     setTimeout(showstatus, 10);
   } else {
     setTimeout(updateuptimeonly, 1000);
@@ -2781,7 +2884,21 @@ function updateuptimeonly() {
 function showstatus() {
   var uptimediv = document.querySelector(".status_uptime");
   if (isElementVisible(uptimediv) || uptimediv.clientHeight == 0) {
-    readfile({url:'cgi-bin/status.sh', callback:function(value) {
+    statusinflight = true;
+    var request = new XMLHttpRequest();
+    request.open('GET', cachebustingurl('cgi-bin/status.sh'));
+    request.timeout = 15000;
+    request.onreadystatechange = function () {
+      if (request.readyState !== 4) {
+        return;
+      }
+      statusinflight = false;
+      if (request.status !== 200) {
+        log('status.sh failed, status: ' + request.status);
+        statusfailedat = Date.now();
+        return;
+      }
+      var value = request.responseText;
       statusvals=JSON.parse(value);
       statusvals.retrieved = Date.now();
       uptimediv.innerText = "Uptime: " + uptimeString(statusvals.uptime);
@@ -2856,12 +2973,12 @@ function showstatus() {
       if (statusvals.drives_active != togglebutton.drives_active) {
         if (statusvals.drives_active == "yes") {
           drivesdiv.innerText = "Drives: visible to host";
-          togglebutton.innerText = "Disconnect drives from host";
         } else {
           drivesdiv.innerText = "Drives: not visible to host";
-          togglebutton.innerText = "Connect drives to host";
         }
         togglebutton.drives_active = statusvals.drives_active;
+        /* also drops a pending "tap again", which was for the old state */
+        resettogglebutton(togglebutton);
       }
 
       var drivesdiv = document.querySelector(".status_space");
@@ -2919,7 +3036,8 @@ function showstatus() {
         wifiiconspan.setAttribute("title", "Signal quality: " + (strength * 100).toFixed(0) + "%");
       }
       wifiinfospan.innerText = wifiinfo;
-    }});
+    };
+    request.send();
   }
   setTimeout(updateuptimeonly, 1000);
 }
@@ -2939,15 +3057,14 @@ function readconfig() {
       if (config.has_boombox == "yes") filestabname = "Boombox";
       filestab.innerText = filestabname;
     }
+    var filedrives;
     if (numdrives > 0 && filestab.style.display == "") {
       filestab.style.display = "inline-block";
-
-      const fb = document.querySelector("#filebrowser");
-      new FileBrowser(fb, [
+      filedrives = [
         ...config.has_music == "yes" ? [{ path: "fs/Music", label: "Music" }] : [],
         ...config.has_lightshow == "yes" ? [{ path: "fs/LightShow", label: "LightShow" }] : [],
         ...config.has_boombox == "yes" ? [{ path: "fs/Boombox", label: "Boombox" }] : []
-      ]);
+      ];
     }
     if (config.has_cam == "yes") {
       const recordingstab = document.querySelector(".tablabel5");
@@ -2960,6 +3077,12 @@ function readconfig() {
     } else {
       const toolsbtn = document.querySelector("#tab4");
       toolsbtn.checked = true;
+    }
+    /* the file list mounts the drives on the Pi: only once the tab is used */
+    if (filedrives != undefined) {
+      ontabfirstopen('tab6', function() {
+        new FileBrowser(document.querySelector("#filebrowser"), filedrives);
+      });
     }
     const blebtn = document.getElementById("pairingdiv");
     if (config.uses_ble == "yes") {
@@ -2974,9 +3097,15 @@ function readconfig() {
 function initialize() {
   setbuttonsdisabled('group1', true);
   setbuttonsdisabled('group2', false);
-  readfile({pre:'archivelooppre', url:'archiveloop.log', tail:true, button:'aldwnbtn'});
-  readfile({pre:'setuplogpre', url:'teslausb-headless-setup.log', tail:true, button:'sudwnbtn'});
-  showstatus();
+  /* the logs load when their tab is first opened (setuptabs); the
+     download buttons fetch the files themselves */
+  document.getElementById('aldwnbtn').disabled = false;
+  document.getElementById('sudwnbtn').disabled = false;
+  /* after a reboot the polling that is already running carries on */
+  if (!statuspolling) {
+    statuspolling = true;
+    showstatus();
+  }
   /* diagnostics run as root, so only when asked for */
   document.getElementById('diagrefreshbtn').disabled = false;
 
@@ -2990,6 +3119,25 @@ function initialize() {
     if (event.target == overlay) {
       overlay.style.display = "none";
     }
+  }
+}
+
+/* once at page load */
+function setuptabs() {
+  ontabfirstopen('tab2', function() {
+    readfile({pre:'archivelooppre', url:'archiveloop.log', tail:true, button:'aldwnbtn'});
+  });
+  ontabfirstopen('tab3', function() {
+    readfile({pre:'setuplogpre', url:'teslausb-headless-setup.log', tail:true, button:'sudwnbtn'});
+  });
+  /* a hidden Viewer would keep playing and downloading the day's clips */
+  for (var radio of document.querySelectorAll('.tabradiobtn')) {
+    radio.addEventListener('change', function() {
+      if (!document.getElementById('tab7').checked &&
+          currentsequence != undefined && currentsequence.isPlaying()) {
+        currentsequence.pause();
+      }
+    });
   }
 }
 
@@ -3227,6 +3375,9 @@ class VideoSegment {
     if (this.activevideoelems.length == this.numangles) {
       log("all videos loaded. Longest: " + this.longestvideoelem.id + ": " + this.longestvideoelem.duration);
       this.readytoplay = true;
+      // only a minute whose videos loaded asks for its car status, not
+      // every minute a drag of the timeline crosses
+      this.loadTelemetry();
       this.longestvideoelem.ontimeupdate = this.onTimeUpdate;
       for (var vid of this.activevideoelems) {
         vid.onended=this.onVideoEnded;
@@ -3384,9 +3535,8 @@ class VideoSegment {
     tt.innerText = " / " + timeString(currentsequence.length() * 60000);
 
     // car status comes from a loaded camera, the front if it is loaded; every
-    // camera's file carries the same telemetry
+    // camera's file carries the same telemetry (loaded in onDurationChange)
     this.telemetrycam = loaded.includes(2) ? 2 : (loaded.length ? loaded[0] : -1);
-    this.loadTelemetry();
 
     this.initdefaults();
   }
@@ -4126,6 +4276,9 @@ function flipdropdownsfromclick() {
 }
 
 readconfig();
+setuptabs();
+/* status and logs don't wait for the clip list */
+initialize();
 
 readfile({url:'cgi-bin/videolist.sh', callback:function(value) {
   var newest="0-";
@@ -4134,7 +4287,8 @@ readfile({url:'cgi-bin/videolist.sh', callback:function(value) {
   var haspillarviews = false;
   for (line of lines) {
     var [group, sequencename, filename] = line.split('/');
-    if (sequencename == undefined) {
+    if (sequencename == undefined || filename == undefined) {
+      /* e.g. TeslaTrackMode keeps its files without a sequence folder */
       continue;
     }
     if (filename.includes("~")) {
@@ -4246,7 +4400,6 @@ readfile({url:'cgi-bin/videolist.sh', callback:function(value) {
     newestsequence.select();
   }
   nr.innerHTML = "No recordings";
-  initialize();
 }
 });
 

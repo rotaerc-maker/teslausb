@@ -87,8 +87,8 @@ fi
 
 # RECHECK: this cycle is a periodic re-check (ARCHIVE_RECHECK_MINUTES), not
 #   an arrival. It never disconnects the drive from the car.
-# SETTLE_CHECK: the re-check's snapshot was kept, so files the car may still
-#   be writing must be held back (hold_unsettled_files).
+# SETTLE_CHECK: this cycle's snapshot was kept (re-check or arrival), so files
+#   the car may still be writing must be held back (hold_unsettled_files).
 # RECHECK_SOON: files from an event were held back, so re-check in 5 minutes.
 # BOOT_CYCLE: the first cycle after boot, which already cleaned.
 RECHECK=false
@@ -248,18 +248,26 @@ function wait_for_archive_to_be_unreachable () {
     minutes=5
   fi
   RECHECK_SOON=false
-  local now deadline=0
+  local now deadline=0 last_probe
+  read -r -d . now < /proc/uptime
   if (( minutes > 0 ))
   then
-    read -r -d . now < /proc/uptime
     deadline=$((now + minutes * 60))
   fi
+  # probe the archive every 30 s (each probe is a connection over the
+  # hotspot), the flag files and the deadline every second
+  last_probe=$((now - 30))
   while true
     do
-      if ! retry archive_is_reachable
+      read -r -d . now < /proc/uptime
+      if (( now - last_probe >= 30 ))
       then
-        log "Archive is unreachable."
-        break
+        last_probe=$now
+        if ! retry archive_is_reachable
+        then
+          log "Archive is unreachable."
+          break
+        fi
       fi
       if [ -e /tmp/archive_is_unreachable ]
       then
@@ -278,7 +286,6 @@ function wait_for_archive_to_be_unreachable () {
       fi
       if (( deadline > 0 ))
       then
-        read -r -d . now < /proc/uptime
         if (( now >= deadline ))
         then
           log "Periodic re-check after $minutes minutes."
@@ -308,14 +315,12 @@ function trim_free_space() {
   local mount_point="$1"
 
   # Make sure the partition is mounted.
-  if found=$(findmnt -n --mountpoint "$mount_point")
+  if findmnt -n --mountpoint "$mount_point" > /dev/null
   then
-    loop=$(echo "$found" | awk '{print $2}')
-    image=$(losetup -l -n --output=BACK-FILE "$loop")
-    log "Trimming free space in $mount_point, which has $(filefrag "$image" | awk '{print $2}') extents"
+    log "Trimming free space in $mount_point"
     if fstrim "$mount_point" >> "$LOG_FILE" 2>&1
     then
-      log "Trim complete, image now has $(filefrag "$image" | awk '{print $2}') extents"
+      log "Trim complete"
     else
       log "Trimming free space in $mount_point failed."
     fi
@@ -380,21 +385,34 @@ function prunefile {
   mv /tmp/prune_tmp.$$ "$1"
 }
 
-# On a periodic re-check the car may still be writing some files, and a file
-# is marked archived by its path only, so a partial copy would never be
-# replaced. Hold back files that are new or changed since the previous
-# snapshot. They go up on a later run, once two snapshots agree on them.
+# On a re-check or an arrival the car may still be writing some files, and a
+# file is marked archived by its path only, so a partial copy would never be
+# replaced. Hold back files that are new or changed since a snapshot at least
+# 4 minutes older than the newest one (one taken seconds before can show the
+# same size for a file still being written). They go up on a later run, once
+# two snapshots agree on them.
 function hold_unsettled_files () {
   local -r list="$1"
   local -a tocs
-  local prev=/dev/null
-  mapfile -t tocs < <(find /backingfiles/snapshots -maxdepth 2 -name snap.bin.toc | sort | tail -n 2)
+  local prev=/dev/null latest t i
+  mapfile -t tocs < <(find /backingfiles/snapshots -maxdepth 2 -name snap.bin.toc | sort)
   if [ "${#tocs[@]}" -eq 0 ]
   then
     return 0
-  elif [ "${#tocs[@]}" -eq 2 ]
+  elif [ "${#tocs[@]}" -ge 2 ]
   then
+    # without one old enough, the oldest is the baseline
     prev=${tocs[0]}
+    latest=$(stat -c %Y "${tocs[-1]}")
+    for (( i = ${#tocs[@]} - 2; i > 0; i-- ))
+    do
+      t=$(stat -c %Y "${tocs[i]}" 2> /dev/null) || continue
+      if (( t <= latest - 240 ))
+      then
+        prev=${tocs[i]}
+        break
+      fi
+    done
   fi
   # toc lines are "size path", with paths relative to the snapshot's root.
   # Map them to the link names in /mutable/TeslaCam that the list uses.
@@ -521,25 +539,20 @@ function clean_cam_mount {
   find "${CAM_MOUNT}" \( \( -type f -name FSCK\*.REC \) -o \( -type f -name "*~[0-9].MP4" \) \) -print0 | xargs -0 rm -rf
 
   # Delete short recordings
-  (cd "${CAM_MOUNT}"; find . -type f -name \*.mp4 -size -100000c -printf '%P\n' ) | xargs rm -rf
+  (cd "${CAM_MOUNT}" && find . -type f -name '*.mp4' -size -100000c -delete) || true
 
   if [ "$mode" = "freespace" ]
   then
-    # Remove files, oldest first, until there is at least 20GB of free space
- 
-    (cd "${CAM_MOUNT}"; find . -type f -a \( -path './TeslaCam/*' -o -path './TeslaTrackMode/*' \) -printf '%P\0') > /tmp/rmcandidates.txt
-    if [ -s /tmp/rmcandidates.txt ]
-    then
-      (cd "${CAM_MOUNT}"; xargs -a /tmp/rmcandidates.txt -0 ls -cr1) > /tmp/rmcandidatesbytime.txt
-    else
-      true > /tmp/rmcandidatesbytime.txt
-    fi
- 
+    # Remove files, oldest first (by ctime, as ls -c), until there is at
+    # least 40GB of free space
+    (cd "${CAM_MOUNT}" && find . -type f -a \( -path './TeslaCam/*' -o -path './TeslaTrackMode/*' \) -printf '%C@ %P\n') |
+      sort -n | cut -d' ' -f2- > /tmp/rmcandidatesbytime.txt
+
     local freespace
     while read -r line
     do
       freespace=$(eval "$(stat --file-system --format="echo \$((%f*%S))" "${CAM_MOUNT}/.")")
-      if ((freespace > 20000000000))
+      if ((freespace > 40000000000))
       then
         break;
       fi
@@ -619,6 +632,11 @@ function archive_teslacam_clips () {
   then
     recentclipsopt=("-o" "-path" "./RecentClips/*")
   fi
+  # Build the list and do the hold-back under the lock make_snapshot.sh and
+  # manage_free_space.sh take, so no snapshot is added or released in between.
+  # Nothing up to the unlock runs make_snapshot.sh.
+  exec 8< /backingfiles/snapshots
+  flock 8
   (cd "$overlaylower"; find . \( \( "${savedclipsopt[@]}" "${sentryclipsopt[@]}" "${trackmodeclipsopt[@]}" "${recentclipsopt[@]}" \) -type l \) \
         -a -fprintf "$sentrylist" '%P\n')
 
@@ -654,10 +672,12 @@ function archive_teslacam_clips () {
   # apply custom removals/additions
   filterfile "${sentrylist}"
 
-  if [ "$RECHECK" = true ] && [ "$SETTLE_CHECK" = true ]
+  if [ "$SETTLE_CHECK" = true ]
   then
     hold_unsettled_files "${sentrylist}"
   fi
+  flock -u 8
+  exec 8<&-
 
   local -r sentry_count=$(grep -c -v TeslaTrackMode "$sentrylist")
   local -r trackmode_count=$(grep -c TeslaTrackMode "$sentrylist")
@@ -730,6 +750,8 @@ function archive_teslacam_clips () {
     else
       message="Error during archiving. "
       archive_success=false
+      # retry the rest in 5 minutes, not at the next periodic re-check
+      RECHECK_SOON=true
     fi
 
     local -i sentry_archived=0
@@ -804,14 +826,23 @@ function archive_teslacam_clips () {
 function copy_music_files () {
   log "Starting music sync..."
 
+  # Disconnect (and fsck) first, then drop the web UI's autofs mount of the
+  # music image right before mounting it here, so autofs can't mount it again
+  # in between. ensure_music_file_is_mounted's own disconnect then finds the
+  # gadget already released and skips a second fsck.
+  disconnect_usb_drives_from_host
+  umount /var/www/html/fs/Music 2> /dev/null || true
   ensure_music_file_is_mounted
 
-  /root/bin/copy-music.sh
+  # called inside "if", so errexit is off: keep copy-music.sh's status
+  local rc=0
+  /root/bin/copy-music.sh || rc=$?
 
   # Trim the empty space from the music archive.
   trim_free_space "$MUSIC_MOUNT"
 
   unmount_music_file
+  return "$rc"
 }
 
 function has_cam_disk () {
@@ -837,20 +868,30 @@ function archive_clips () {
     log "Archiving failed."
   fi
 
+  # The music sync disconnects the drive from the car, so it runs at most
+  # once per boot, and only when the car isn't recording.
   if [ "$RECHECK" = true ]
   then
     log "Periodic re-check, skipping music sync"
-  elif timeout 5 [ -d "${MUSIC_ARCHIVE_MOUNT:-}" -a -d "$MUSIC_MOUNT" ]
+  elif [ -e /tmp/music_synced ]
   then
+    log "Music already synced since boot, skipping music sync"
+  elif [ -z "${MUSIC_ARCHIVE_MOUNT:-}" ] || [ ! -d "$MUSIC_MOUNT" ] ||
+       ! timeout 5 findmnt --mountpoint "$MUSIC_ARCHIVE_MOUNT" > /dev/null
+  then
+    log "Music archive not configured or not mounted, skipping music sync"
+  elif car_is_recording
+  then
+    log "Car is recording, skipping music sync"
+  else
     log "Copying music..."
     if copy_music_files
     then
+      touch /tmp/music_synced
       log "Finished copying music."
     else
       log "Copying music failed."
     fi
-  else
-    log "Music archive not configured or unreachable"
   fi
 
   /root/bin/disconnect-archive.sh
@@ -895,9 +936,19 @@ function set_time () {
 
 function snapshotloop {
   echo -n snapshotloop > /proc/self/comm
+  local now
   while true
   do
     sleep "${SNAPSHOT_INTERVAL:-3480}"
+    # the main loop's cycles take snapshots too: skip this turn when one
+    # was kept within the interval (one dated in the future, after the
+    # clock was set back, doesn't count)
+    now=$(date +%s)
+    if [ -n "$(find /backingfiles/snapshots -maxdepth 2 -name snap.bin.toc \
+          -newermt "@$(( now - ${SNAPSHOT_INTERVAL:-3480} ))" ! -newermt "@$(( now + 60 ))" -print -quit 2> /dev/null)" ]
+    then
+      continue
+    fi
     /root/bin/waitforidle || true
     /root/bin/make_snapshot.sh
   done
@@ -1013,6 +1064,10 @@ fi
 logrotator &
 wifichecker &
 
+# After a service restart the gadget is still bound: take the drive from the
+# car before fsck. On a cold boot this prints "already released". The
+# disconnect in clean_cam_mount then finds it released and doesn't fsck again.
+/root/bin/disable_gadget.sh || true
 fix_errors_in_images
 # always remove files that fsck recoverd
 clean_cam_mount boot

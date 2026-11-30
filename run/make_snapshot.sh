@@ -22,24 +22,35 @@ then
   fi
 fi
 
-function linksnapshotfiletorecents {
-  local file=$1
+# Link the dated files of one folder into RecentClips/<date>, one ln per date.
+function linkfoldertorecents {
+  local dir=$1
   local curmnt=$2
   local finalmnt=$3
   local recents=/mutable/TeslaCam/RecentClips
+  local -a files
+  local f filename filedate prevdate=""
 
-  filename=${file##/*/}
-  if [[ ! "$filename" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}.* ]]
-  then
-    return
-  fi
-
-  filedate=${filename:0:10}
-  if [ ! -d "$recents/$filedate" ]
-  then
-    mkdir -p "$recents/$filedate"
-  fi
-  ln -sf "${file/"$curmnt"/$finalmnt}" "$recents/$filedate"
+  for f in "$dir"/*
+  do
+    filename=${f##/*/}
+    if [[ ! "$filename" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}.* ]]
+    then
+      continue
+    fi
+    filedate=${filename:0:10}
+    if [ "$filedate" = "$prevdate" ]
+    then
+      continue
+    fi
+    prevdate=$filedate
+    files=("$dir/$filedate"*)
+    if [ ! -d "$recents/$filedate" ]
+    then
+      mkdir -p "$recents/$filedate"
+    fi
+    ln -sf -t "$recents/$filedate" "${files[@]/"$curmnt"/$finalmnt}"
+  done
 }
 
 function make_links_for_snapshot {
@@ -60,47 +71,53 @@ function make_links_for_snapshot {
   local restore_nullglob
   restore_nullglob=$(shopt -p nullglob)
   shopt -s nullglob
-  for f in "$curmnt/TeslaCam/RecentClips/"*
-  do
-    #log "linking $f"
-    linksnapshotfiletorecents "$f" "$curmnt" "$finalmnt"
-  done
+  # one ln per folder, not per file
+  local -a files
+  local eventfolder eventtime
+  linkfoldertorecents "$curmnt/TeslaCam/RecentClips" "$curmnt" "$finalmnt"
   # also link in any files that were moved to SavedClips
-  for f in "$curmnt/TeslaCam/SavedClips"/*/*
+  for eventfolder in "$curmnt/TeslaCam/SavedClips"/*
   do
-    #log "linking $f"
-    linksnapshotfiletorecents "$f" "$curmnt" "$finalmnt"
-    # also link it into a SavedClips folder
-    local eventfolder=${f%/*}
-    local eventtime=${eventfolder##/*/}
+    files=("$eventfolder"/*)
+    if [ "${#files[@]}" -eq 0 ]
+    then
+      continue
+    fi
+    linkfoldertorecents "$eventfolder" "$curmnt" "$finalmnt"
+    # also link them into a SavedClips folder
+    eventtime=${eventfolder##/*/}
     if [ ! -d "$saved/$eventtime" ]
     then
       mkdir -p "$saved/$eventtime"
     fi
-    ln -sf "${f/$curmnt/$finalmnt}" "$saved/$eventtime"
+    ln -sf -t "$saved/$eventtime" "${files[@]/$curmnt/$finalmnt}"
   done
   # and the same for SentryClips
-  for f in "$curmnt/TeslaCam/SentryClips/"*/*
+  for eventfolder in "$curmnt/TeslaCam/SentryClips"/*
   do
-    #log "linking $f"
-    linksnapshotfiletorecents "$f" "$curmnt" "$finalmnt"
-    local eventfolder=${f%/*}
-    local eventtime=${eventfolder##/*/}
+    files=("$eventfolder"/*)
+    if [ "${#files[@]}" -eq 0 ]
+    then
+      continue
+    fi
+    linkfoldertorecents "$eventfolder" "$curmnt" "$finalmnt"
+    eventtime=${eventfolder##/*/}
     if [ ! -d "$sentry/$eventtime" ]
     then
       mkdir -p "$sentry/$eventtime"
     fi
-    ln -sf "${f/$curmnt/$finalmnt}" "$sentry/$eventtime"
+    ln -sf -t "$sentry/$eventtime" "${files[@]/$curmnt/$finalmnt}"
   done
   # and finally the TrackMode files
-  for f in "$curmnt/TeslaTrackMode/"*
-  do
+  files=("$curmnt/TeslaTrackMode/"*)
+  if [ "${#files[@]}" -gt 0 ]
+  then
     if [ ! -d "$track" ]
     then
       mkdir -p "$track"
     fi
-    ln -sf "$f" "$track"
-  done
+    ln -sf -t "$track" "${files[@]}"
+  fi
   log "made all links for $curmnt"
   $restore_nullglob
 }

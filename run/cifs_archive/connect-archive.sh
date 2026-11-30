@@ -6,4 +6,5 @@ function mount_if_set() {
 }
 
 mount_if_set "${ARCHIVE_MOUNT:-}"
-mount_if_set "${MUSIC_ARCHIVE_MOUNT:-}"
+# the clips don't depend on the music share
+mount_if_set "${MUSIC_ARCHIVE_MOUNT:-}" || log "music archive not mounted, music sync skipped"

@@ -57,6 +57,36 @@ RECHECK_SOON=false
 hold_unsettled_files "$T/list"
 check "recent clip held, no early re-check" "0 false" "$(wc -l < "$T/list") $RECHECK_SOON"
 
+# --- the hold runs on arrival cycles too (SETTLE_CHECK=true, RECHECK=false)
+gate_block=$(sed -n '/^  if \[ "\$SETTLE_CHECK" = true \]/,/^  fi/p' run/archiveloop)
+printf '%s\n' "SentryClips/E2/b.mp4" "SavedClips/E1/a.mp4" > "$T/list"
+sentrylist=$T/list RECHECK=false SETTLE_CHECK=true RECHECK_SOON=false
+eval "$gate_block"
+check "arrival cycle holds" "SavedClips/E1/a.mp4 true" "$(tr '\n' ' ' < "$T/list" | sed 's/ $//') $RECHECK_SOON"
+
+# --- baseline: a snapshot only seconds older than the newest is skipped
+mkdir -p "$T/snapshots/snap-000003"
+cp "$T/snapshots/snap-000002/snap.bin.toc" "$T/snapshots/snap-000003/snap.bin.toc"
+touch -d '600 seconds ago' "$T/snapshots/snap-000001/snap.bin.toc"
+touch -d '10 seconds ago' "$T/snapshots/snap-000002/snap.bin.toc"
+printf '%s\n' "SentryClips/E2/b.mp4" > "$T/list"
+RECHECK_SOON=false
+hold_unsettled_files "$T/list"
+check "baseline skips a snapshot seconds older" "0 true" "$(wc -l < "$T/list") $RECHECK_SOON"
+mkdir -p "$T/snapshots/snap-000004"
+cp "$T/snapshots/snap-000002/snap.bin.toc" "$T/snapshots/snap-000004/snap.bin.toc"
+touch -d '900 seconds ago' "$T/snapshots/snap-000001/snap.bin.toc"
+touch -d '600 seconds ago' "$T/snapshots/snap-000002/snap.bin.toc"
+touch -d '10 seconds ago' "$T/snapshots/snap-000003/snap.bin.toc"
+printf '%s\n' "SentryClips/E2/b.mp4" > "$T/list"
+RECHECK_SOON=false
+hold_unsettled_files "$T/list"
+check "baseline is the newest one old enough" "1 false" "$(wc -l < "$T/list") $RECHECK_SOON"
+for s in 1:30 2:20 3:10; do touch -d "${s#*:} seconds ago" "$T/snapshots/snap-00000${s%:*}/snap.bin.toc"; done
+hold_unsettled_files "$T/list"
+check "none old enough: the oldest is the baseline" "0" "$(wc -l < "$T/list")"
+rm -rf "$T/snapshots/snap-000003" "$T/snapshots/snap-000004"
+
 # --- cam_clean_wanted decision table
 function newest_snapshot_toc () { echo "$T/snapshots/snap-000002/snap.bin.toc"; }
 function cam_free_bytes_in_snapshot () { echo "$FREE"; }
@@ -109,6 +139,13 @@ ARCHIVE_RECHECK_MINUTES=60
 wait_for_archive_to_be_unreachable
 check "forced full cycle wins over a web request" "false yes" "$RECHECK $([ -e "$T/archive_recheck_now" ] && echo yes || echo no)"
 rm -f "$T/archive_recheck_now"
+probes=0
+function retry () { probes=$((probes + 1)); }
+echo 1000.00 > "$T/uptime"
+ARCHIVE_RECHECK_MINUTES=2 RECHECK_SOON=false
+wait_for_archive_to_be_unreachable
+check "archive probed every 30 s" "5" "$probes"
+function retry () { true; }
 unset -f sleep
 
 # --- send-push-message: returns at once, logs the failure, token not on argv
@@ -123,6 +160,18 @@ command sleep 1
 check "token not on any command line" 0 "$(pgrep -fc tk_fakefaketoken || true)"
 for _ in $(seq 1 15); do grep -q "ntfy message failed" "$LOG_FILE" && break; command sleep 1; done
 check "push failure logged" "ntfy message failed (HTTP 000)." "$(grep -o 'ntfy message failed.*' "$LOG_FILE")"
+
+# --- cifs archive-clips.sh: an rsync error doesn't leave the connection monitor running
+mkdir -p "$T/bin" "$T/arch"
+printf '#!/bin/sh\nexit 0\n' > "$T/reach"
+printf '#!/bin/sh\nexit 23\n' > "$T/bin/rsync"
+chmod +x "$T/reach" "$T/bin/rsync"
+sed "s#/tmp/#$T/#g; s#/root/bin/archive-is-reachable.sh#$T/reach#" run/cifs_archive/archive-clips.sh > "$T/archive-clips.sh"
+rc=0
+PATH="$T/bin:$PATH" ARCHIVE_SERVER=nas ARCHIVE_MOUNT=$T/arch bash "$T/archive-clips.sh" "$T" "$T/list" 2> /dev/null || rc=$?
+command sleep 1
+check "rsync error: exit 1, monitor gone" "1 0" "$rc $(pgrep -fc "$T/archive-clips.sh" || true)"
+pkill -f "$T/archive-clips.sh" || true
 
 echo
 if [ "$fails" -eq 0 ]

@@ -3,7 +3,9 @@
 function connectionmonitor {
   while true
   do
-    for _ in {1..5}
+    # up to about 80 s without the archive before giving up, so a short dead zone
+    # doesn't throw away the file being sent
+    for _ in {1..12}
     do
       if timeout 6 /root/bin/archive-is-reachable.sh "$ARCHIVE_SERVER"
       then
@@ -26,6 +28,9 @@ function connectionmonitor {
 }
 
 connectionmonitor $$ &
+monitor_pid=$!
+# stop the monitor however this script ends, so it never outlives it
+trap 'kill "$monitor_pid" 2> /dev/null || true' EXIT
 
 # rsync's temp files may be left behind if the connection is lost,
 # but rsync doesn't clean these up on subsequent runs. Putting
@@ -50,5 +55,3 @@ do
 done
 
 rm -rf "$ARCHIVE_MOUNT/${rsynctmp:?}" || true
-
-kill %1 || true

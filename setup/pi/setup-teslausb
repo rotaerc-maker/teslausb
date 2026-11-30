@@ -535,7 +535,12 @@ function cmd_upgrade {
   fi
   copy_script setup/pi/setup-teslausb /tmp &> /dev/null
   copy_script setup/pi/envsetup.sh /tmp &> /dev/null
-  exec bash -c "/tmp/setup-teslausb upgrade_prepare && NO_REBOOT_PROMPT=1 /tmp/setup-teslausb && /tmp/setup-teslausb upgrade_finish"
+  # upgrade_prepare disables the gadget, so if any step fails, reboot to give
+  # the car its drive back. Exit 99 means another /tmp/setup-teslausb is
+  # running (flock), so leave that one alone. The HUP trap covers the ssh
+  # link dropping mid-upgrade: the hangup kills the running step, then bash
+  # runs the trap and reboots.
+  exec bash -c "trap reboot HUP; /tmp/setup-teslausb upgrade_prepare && NO_REBOOT_PROMPT=1 /tmp/setup-teslausb && /tmp/setup-teslausb upgrade_finish || { rc=\$?; [ \$rc = 99 ] || { echo 'upgrade failed, rebooting to reconnect the drive'; sleep 5; reboot; }; exit \$rc; }"
 }
 
 function cmd_upgrade_prepare {

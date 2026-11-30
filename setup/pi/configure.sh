@@ -818,11 +818,13 @@ cat << EOF > /lib/systemd/system/teslausb.service
 Description=TeslaUSB archiveloop service
 DefaultDependencies=no
 After=mutable.mount backingfiles.mount
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 ExecStart=/bin/bash /root/bin/archiveloop
 Restart=always
+RestartSec=10
 
 [Install]
 WantedBy=backingfiles.mount

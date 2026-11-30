@@ -58,10 +58,13 @@ apt-get -y --force-yes install ntp busybox-syslogd; dpkg --purge rsyslog
 
 log_progress "Configuring system..."
 
-# Add fsck.mode=auto, noswap and/or ro to end of cmdline.txt
+# Add fsck.mode=auto, fsck.repair=yes, noswap and/or ro to end of cmdline.txt
 # Remove the fastboot parameter because it makes fsck not run
+# fsck.repair=yes lets boot-time fsck fix what preen won't, instead of
+# dropping to an emergency shell with no drive and no network
 remove_cmdline_txt_param fastboot
 append_cmdline_txt_param fsck.mode=auto
+append_cmdline_txt_param fsck.repair=yes
 append_cmdline_txt_param noswap
 append_cmdline_txt_param ro
 

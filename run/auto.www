@@ -2,6 +2,12 @@
 
 case "$1" in
   Music)
+    # archiveloop's music sync has the image mounted rw at /mnt/music:
+    # no second mount of it here until the sync is done
+    if mountpoint -q /mnt/music
+    then
+      exit 1
+    fi
     diskimage="/backingfiles/music_disk.bin"
     ;;
   LightShow)
