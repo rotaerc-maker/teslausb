@@ -4249,6 +4249,91 @@ class VideoSequence {
   }
 }
 
+/* Keeps every camera of the minute at the same moment. The longest video is the clock;
+   a shorter file is aligned to its end, as onTimeUpdate starts it. Paused: every camera
+   shows the clock's frame. Playing: a camera off by more than 0.5 s is seeked back, a
+   smaller drift is evened out by playing it up to 25% faster or slower, and the speed
+   follows the clock's. A camera that is buffering or seeking holds the others (paused)
+   until it can play; after 8 s the others go on without it, and it rejoins when it can. */
+var SYNC_STUCK_MAX = 8000;
+function syncCameras() {
+  var s = currentsequence;
+  if (!s || s.currentSegmentIdx() < 0) {
+    return;
+  }
+  var seg = s.getSegmentByIndex(s.currentSegmentIdx());
+  if (!seg || !seg.readytoplay || !seg.longestvideoelem) {
+    return;
+  }
+  var m = seg.longestvideoelem, rate = m.playbackRate, now = Date.now();
+  var vids = seg.activevideoelems.filter(v => v.hasAttribute("src") && !v.errored);
+  var target = v => m.currentTime - (m.duration - v.duration);
+  // inside its file: not before a shorter file starts, not done
+  var live = v => { var t = target(v); return t >= 0 && t < v.duration - 0.05 && !v.ended; };
+  var setRate = (v, r) => { if (Math.abs(v.playbackRate - r) > 0.001) { v.playbackRate = r; } };
+  if (!s.isPlaying()) {
+    for (var v of vids) {
+      v.syncStuck = 0;
+      if (v == m) {
+        continue;
+      }
+      if (!v.paused) {
+        v.pause();
+      }
+      setRate(v, rate);
+      var t = Math.min(Math.max(target(v), 0), v.duration);
+      if (!v.seeking && Math.abs(v.currentTime - t) > 0.04) {
+        v.currentTime = t;
+      }
+    }
+    return;
+  }
+  var stuck = vids.filter(v => {
+    if (!(live(v) && (v.seeking || v.readyState < 3))) {
+      v.syncStuck = 0;
+      return false;
+    }
+    if (!v.syncStuck) {
+      v.syncStuck = now;
+    }
+    return now - v.syncStuck < SYNC_STUCK_MAX;  // given up on: the others go on
+  });
+  for (var v of vids) {
+    if (!live(v)) {
+      // a shorter file that has not started yet waits at its start; a done one stays done
+      if (v != m && target(v) < 0) {
+        if (!v.paused) {
+          v.pause();
+        }
+        if (!v.seeking && v.currentTime > 0.04) {
+          v.currentTime = 0;
+        }
+      }
+      continue;
+    }
+    if (stuck.length && !stuck.includes(v)) {
+      if (!v.paused) {
+        v.pause();  // wait for the camera that is buffering
+      }
+      continue;
+    }
+    if (v.paused) {
+      v.play().catch(() => {});  // a stuck one keeps playing, so it buffers
+    }
+    if (v == m || v.seeking) {
+      continue;
+    }
+    var d = v.currentTime - target(v);
+    if (Math.abs(d) > 0.5) {
+      setRate(v, rate);
+      v.currentTime = target(v);
+    } else {
+      setRate(v, Math.abs(d) > 0.03 ? rate * (1 - Math.max(-0.25, Math.min(0.25, 2 * d))) : rate);
+    }
+  }
+}
+setInterval(syncCameras, 150);
+
 var videos={};
 var currentsequence;
 
