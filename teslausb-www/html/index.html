@@ -1961,6 +1961,46 @@ video {
   background: rgba(255,255,255,.22);
 }
 
+/* Jump to event: right of the skip buttons (Saved and Sentry events), so the play
+   button stays in the middle */
+.buttoncontainer {
+  position: relative;
+}
+
+button.evbtn {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  min-height: 0;
+  white-space: nowrap;
+  border-radius: 999px;
+  cursor: pointer;
+  font: 600 13px var(--font, sans-serif);
+  color: var(--v-text-2, #ccc);
+  background: transparent;
+  border: 1px solid var(--v-border, #555);
+}
+
+button.evbtn:hover {
+  background: var(--v-hover, rgba(255,255,255,.1));
+}
+
+.evbtn .short {
+  display: none;
+}
+
+@media (max-width: 480px) {  /* phones: short label, so it stays on screen */
+  .evbtn .long {
+    display: none;
+  }
+  .evbtn .short {
+    display: inline;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -2224,6 +2264,8 @@ video {
             <button id="skipforward" class="flatbutton skipforward" onclick="skipForward()">
               <svg class="mediabutton"><path d="M 19,28 A 10,10 0 1 1 29,18 M 28,18 30,18 29,20 z"></path></svg>
             </button>
+            <button id="jumpevent" class="evbtn" style="display:none" onclick="jumpToEvent()"
+                    title="Play from 10 seconds before the event"><span class="long">Jump to event</span><span class="short">Jump</span></button>
           </div>
         </div>
       </div>
@@ -4248,6 +4290,52 @@ class VideoSequence {
     }
   }
 }
+
+/* "Jump to event" (right of the skip buttons): plays a Saved or Sentry event from 10 s before the time in its
+   event.json (the white tick on the timeline). Shown once that time is known. */
+function eventSequence() {
+  var s = currentsequence;
+  return s && (s.sequencegroup == "SavedClips" || s.sequencegroup == "SentryClips") ? s : null;
+}
+
+// the event's time in the clip, in ms: where the tick is drawn (null until event.json
+// is read, and for an event without a timestamp)
+function eventMs(s) {
+  var rel = s && s.sentryeventrel ? s.sentryeventrel[0] : undefined;
+  return typeof rel == "number" && isFinite(rel) ? rel * s.length() * 60000 : null;
+}
+
+// t seconds into minute i; a negative t counts back from the end of the clip before
+// it, whatever its length (seekTo assumes every clip before is a full minute)
+function seekAt(i, t) {
+  var s = currentsequence;
+  if (t < 0 && i > 0) {
+    s.seekTo((i - 1) * 60000);
+    var prev = s.getSegmentByIndex(i - 1);
+    if (prev.readytoplay) {
+      prev.seekTo(Math.max(prev.longestvideoelem.duration + t, 0));
+    } else {
+      prev.autoseek = Math.max(60 + t, 0);  // what a camera reload falls back to before it loads
+      prev.seekfromend = t;  // applied when its videos have loaded (wins over autoseek)
+    }
+    return;
+  }
+  s.seekTo(Math.round(i * 60000 + Math.max(t, 0) * 1000));
+}
+
+function jumpToEvent() {
+  var s = eventSequence(), ms = eventMs(s);
+  if (ms == null) {
+    return;
+  }
+  var i = Math.min(Math.floor(ms / 60000), s.length() - 1);
+  seekAt(i, (ms - i * 60000) / 1000 - 10);
+  s.play();  // always: after the event played to its end the sequence still thinks it is playing
+}
+
+setInterval(function () {
+  document.getElementById("jumpevent").style.display = eventMs(eventSequence()) != null ? "" : "none";
+}, 500);
 
 /* Keeps every camera of the minute at the same moment. The longest video is the clock;
    a shorter file is aligned to its end, as onTimeUpdate starts it. Paused: every camera
