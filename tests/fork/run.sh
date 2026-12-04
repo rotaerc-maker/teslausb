@@ -33,6 +33,7 @@ do
 done
 eval "$(sed -n '/^function readable/,/^}/p' run/temperature_monitor)"
 FREE_CRITICAL=10000000000
+FREE_EMERGENCY=5000000000
 
 # --- temperature display
 check "readable 45050" "45.0°C" "$(readable 45050)"
@@ -98,7 +99,10 @@ function gate () {
 }
 echo 0.00 > "$T/uptime"
 rm -f "$T/last_clean_time" "$T/last_clean_snapshot"
-check "low space cleans while recording" clean "$(gate 5000000000 true true false)"
+check "very low space cleans while recording" clean "$(gate 4000000000 true true false)"
+check "low space waits while recording" skip "$(gate 8000000000 true true false)"
+check "low space cleans when the car is idle" clean "$(gate 8000000000 false true false)"
+check "low space on arrival cleans while recording" clean "$(gate 8000000000 true false false)"
 check "re-check skips" skip "$(gate 30000000000 false true false)"
 check "boot cycle skips" skip "$(gate 30000000000 false false true)"
 check "recording skips" skip "$(gate 30000000000 true false false)"

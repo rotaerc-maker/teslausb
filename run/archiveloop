@@ -465,10 +465,14 @@ function car_is_recording () {
 }
 
 readonly FREE_CRITICAL=10000000000
+readonly FREE_EMERGENCY=5000000000
 
 # The clean after an archive disconnects the drive from the car, so it runs
 # only when it is needed: when space is low, or on an arrival when the car
-# isn't writing. When the gate can't tell, it cleans, as upstream does.
+# isn't writing. On a periodic re-check (the car may be driving) low space
+# waits while the car is recording, as the next re-check comes in a few
+# minutes, unless it is so low the car could run out first.
+# When the gate can't tell, it cleans, as upstream does.
 function cam_clean_wanted () {
   local toc free last now
   toc=$(newest_snapshot_toc)
@@ -487,8 +491,18 @@ function cam_clean_wanted () {
     log "free space unknown, cleaning"
     return 0
   fi
+  if (( free < FREE_EMERGENCY ))
+  then
+    log "only $((free / 1000000)) MB free, cleaning even if the car is recording"
+    return 0
+  fi
   if (( free < FREE_CRITICAL ))
   then
+    if [ "$RECHECK" = true ] && car_is_recording
+    then
+      log "only $((free / 1000000)) MB free, but the car is recording: cleaning at a later re-check"
+      return 1
+    fi
     log "only $((free / 1000000)) MB free, cleaning"
     return 0
   fi
