@@ -9,7 +9,7 @@ This is a fork of [marcone/teslausb](https://github.com/marcone/teslausb) (branc
 Uploads and the USB drive:
 
 - **Periodic upload without disconnecting the drive:** set `ARCHIVE_RECHECK_MINUTES` (for example 10) and teslausb looks for new clips every N minutes while the archive server stays reachable, for example on an always-on phone hotspot. A re-check never disconnects the drive from the car, and it holds back clips the car may still be writing until the next run. 0 (the default) keeps upstream's behavior.
-- **Clean-up only when needed:** the clean-up, which disconnects the drive, runs only when the camera drive is low on space and the car isn't recording. The second clean right after boot is gone, so there's no gap at the start of a drive.
+- **Clean-up only when needed:** the clean-up after an upload disconnects the drive from the car for a moment, so it runs only when you arrive at the archive server and the car isn't recording, or when the camera drive has less than 10 GB free. In that case it runs even while the car is recording, so the car doesn't run out of space, and it frees space up to 40 GB. Periodic re-checks skip it otherwise, and the second clean right after boot is gone, so there's no gap at the start of a drive.
 - **Fewer disconnects, safer uploads:** the music sync runs at most once per boot and only while the car isn't recording; the start-up disk check never runs on an image the car is using; a failed upload retries after 5 minutes.
 - **Notifications never hold up an upload:** they are sent in the background with timeouts, empty cycles send no temperature message, and the temperature shows correctly.
 - **Safer upgrades:** if a step of `setup-teslausb upgrade` fails, the Pi reboots so the car gets its drive back.
