@@ -762,7 +762,7 @@ function archive_teslacam_clips () {
     # time. The rsync-based uploads log each finished file with its size.
     case "${ARCHIVE_SYSTEM:-none}" in
       cifs|nfs|rsync)
-        (cd "$overlaymerged" && xargs -r -d '\n' -a "${sentrylist}" stat -L -c %s -- 2> /dev/null || true) |
+        (if cd "$overlaymerged"; then xargs -r -d '\n' -a "${sentrylist}" stat -L -c %s -- 2> /dev/null || true; fi) |
           awk -v t="$(date +%s)" '{n++; b+=$1} END {print n+0, b+0, t}' > /tmp/archive-progress
         ;;
     esac
