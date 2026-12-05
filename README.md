@@ -16,7 +16,8 @@ Uploads and the USB drive:
 
 Web UI:
 
-- **Restyled dashboard,** with an "Upload new clips now" button that starts a re-check at once, and an upload tile under Tools > Status while clips upload: clips and GB sent of the total, speed and time left (CIFS, NFS and rsync archives; the speed counts only what is written to the archive share on CIFS).
+- **Restyled dashboard,** with an "Upload new clips now" button that starts a re-check at once.
+- **Upload status:** while clips upload, Tools > Status shows a tile with a progress bar, for example "Uploading 38 / 120 clips · 2.1 GB / 6.8 GB · 4.5 MB/s · about 17 min left". It hides when the upload ends. Works with CIFS, NFS and rsync archives. On CIFS the speed counts only what is written to the archive share, so other Wi-Fi traffic doesn't inflate it; on NFS and rsync it is worked out from the finished clips, so it moves in steps of one clip.
 - **Viewer:**
   - four layouts (front over rear, four cameras, mobile, six cameras with the pillars), each downloading only the cameras it shows, and a data saver mode that loads one camera at a time for slow links;
   - car status read from the clips' own data: Autopilot state (FSD, Autosteer, TACC or manual), gear, speed, steering angle, blinkers, brake and accelerator;
@@ -43,7 +44,7 @@ setsid nohup /root/bin/setup-teslausb upgrade > /mutable/upgrade.log 2>&1 < /dev
 tail -f /mutable/upgrade.log
 ```
 
-The upgrade runs detached, so a dropped SSH connection doesn't stop it halfway. It reboots the Pi by itself when it's done (the log stops there). After the reboot, the web page shows the new dashboard, and the Viewer has the layouts, car status and Jump to event. Later upgrades (`/root/bin/setup-teslausb upgrade`) keep pulling from this fork.
+The upgrade runs detached, so a dropped SSH connection doesn't stop it halfway. It reboots the Pi by itself when it's done (the log stops there). After the reboot, the web page shows the new dashboard (with the upload tile under Tools > Status during an upload), and the Viewer has the layouts, car status and Jump to event. Later upgrades (`/root/bin/setup-teslausb upgrade`) keep pulling from this fork.
 
 If the log ends with an error instead of a reboot, the car has no drive until the Pi restarts: run `reboot`. Your clips and settings are untouched. Fix the cause (usually no internet), then run the `setsid` line again.
 
