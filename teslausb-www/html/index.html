@@ -69,6 +69,7 @@
   --i-layers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5z M2 13l10 5 10-5'/%3E%3C/svg%3E");
   --i-port: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='12' rx='2'/%3E%3Cpath d='M8 16v4h8v-4 M9 8v3 M12 8v3 M15 8v3'/%3E%3C/svg%3E");
   --i-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 21h20z M12 10v5 M12 18h.01'/%3E%3C/svg%3E");
+  --i-upload: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4 M7 9l5-5 5 5 M4 15v5h16v-5'/%3E%3C/svg%3E");
   --i-download: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11 M7 10l5 5 5-5 M5 20h14'/%3E%3C/svg%3E");
   --i-chev-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --i-chev-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
@@ -704,7 +705,8 @@ button.danger:not(.flatbutton):active:not(:disabled) {
    display:none (clientHeight 0), or the first status fetch never runs. */
 .pistatus > .status_ether,
 .pistatus > .status_wifi,
-.pistatus > .status_throttled {
+.pistatus > .status_throttled,
+.pistatus > .status_upload {
   display: none;
 }
 
@@ -731,6 +733,7 @@ button.danger:not(.flatbutton):active:not(:disabled) {
 .status_snapshots { --ic: var(--i-layers); }
 .status_ether { --ic: var(--i-port); }
 .status_throttled { --ic: var(--i-warn); }
+.status_upload { --ic: var(--i-upload); }
 
 .pistatus > .status_wifi::before {
   content: none;
@@ -797,6 +800,33 @@ button.danger:not(.flatbutton):active:not(:disabled) {
   top: 16px;
   width: 22px;
   background-color: var(--danger);
+}
+
+/* upload tile: a text line over a progress bar (--pct), full width, on top */
+.pistatus > .status_upload {
+  order: -1;
+  flex-basis: 100%;
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s-2);
+  padding-left: calc(var(--s-4) + 22px + var(--s-3));
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.pistatus > .status_upload::before {
+  position: absolute;
+  left: var(--s-4);
+  top: 16px;
+  width: 22px;
+}
+
+.upload_bar {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(var(--accent), var(--accent)) left / var(--pct, 0%) 100% no-repeat,
+              var(--accent-border);
 }
 
 /* action cards */
@@ -2101,6 +2131,10 @@ button.evbtn:hover {
           </span>
         </div>
         <div class="status_throttled"></div>
+        <div class="status_upload">
+          <span class="upload_text"></span>
+          <span class="upload_bar"></span>
+        </div>
       </div>
       <div class="sectiontitle">Actions</div>
       <div class="toolcards">
@@ -3052,6 +3086,52 @@ function updateuptimeonly() {
   }
 }
 
+/* upload tile: progress from status.sh, speed from the bytes written to the
+   archive share (or, without CIFS, the finished files) between two checks */
+var uploadprev = null;
+var uploadspeed = 0;
+
+function gbString(bytes) {
+  return (bytes / 1e9).toFixed(bytes < 10e9 ? 1 : 0) + " GB";
+}
+
+function durationString(s) {
+  if (s < 90) return "under 2 min";
+  if (s < 5400) return Math.round(s / 60) + " min";
+  return (s / 3600).toFixed(1) + " h";
+}
+
+function showupload(up) {
+  var div = document.querySelector(".status_upload");
+  if (!up) {
+    div.style.display = "none";
+    uploadprev = null;
+    uploadspeed = 0;
+    return;
+  }
+  var sent = up.written > 0 ? up.written : up.done_bytes;
+  var now = Date.now();
+  if (uploadprev && uploadprev.start == up.start && now > uploadprev.t && sent >= uploadprev.sent) {
+    var rate = (sent - uploadprev.sent) * 1000 / (now - uploadprev.t);
+    /* smooth it: finished-file counts move in steps */
+    uploadspeed = uploadspeed > 0 ? uploadspeed * 0.6 + rate * 0.4 : rate;
+  }
+  uploadprev = { start: up.start, t: now, sent: sent };
+  var parts = ["Uploading " + up.done_files + " / " + up.files + " clips",
+               gbString(up.done_bytes) + " / " + gbString(up.bytes)];
+  if (uploadprev && uploadspeed > 0) {
+    parts.push((uploadspeed / 1e6).toFixed(1) + " MB/s");
+    var left = Math.max(up.bytes - up.done_bytes, 0) / uploadspeed;
+    if (left > 0) parts.push("about " + durationString(left) + " left");
+  } else {
+    parts.push("measuring speed");
+  }
+  div.querySelector(".upload_text").innerText = parts.join(" \u00b7 ");
+  var pct = up.bytes > 0 ? Math.min(100, up.done_bytes * 100 / up.bytes) : 0;
+  div.querySelector(".upload_bar").style.setProperty("--pct", pct.toFixed(1) + "%");
+  div.style.display = "flex";
+}
+
 function showstatus() {
   var uptimediv = document.querySelector(".status_uptime");
   if (isElementVisible(uptimediv) || uptimediv.clientHeight == 0) {
@@ -3138,6 +3218,8 @@ function showstatus() {
       } else {
         throttleddiv.style.display = "none";
       }
+
+      showupload(statusvals.upload);
 
       var drivesdiv = document.querySelector(".status_drives");
       var togglebutton = document.getElementById("toggledrives");

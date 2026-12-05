@@ -758,6 +758,15 @@ function archive_teslacam_clips () {
       echo "${TRIGGER_FILE_ANY}" >> "${triggerlist}"
     fi
 
+    # for the web page's upload status: files and bytes to send, and the start
+    # time. The rsync-based uploads log each finished file with its size.
+    case "${ARCHIVE_SYSTEM:-none}" in
+      cifs|nfs|rsync)
+        (cd "$overlaymerged" && xargs -r -d '\n' -a "${sentrylist}" stat -L -c %s -- 2> /dev/null || true) |
+          awk -v t="$(date +%s)" '{n++; b+=$1} END {print n+0, b+0, t}' > /tmp/archive-progress
+        ;;
+    esac
+
     if /root/bin/archive-clips.sh "$overlaymerged" "${sentrylist}" "${triggerdir}" "${triggerlist}"
     then
       message="Archiving completed successfully. "
@@ -767,6 +776,7 @@ function archive_teslacam_clips () {
       # retry the rest in 5 minutes, not at the next periodic re-check
       RECHECK_SOON=true
     fi
+    rm -f /tmp/archive-progress
 
     local -i sentry_archived=0
     local -i trackmode_archived=0

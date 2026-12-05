@@ -44,7 +44,7 @@ rm -f /tmp/archive-rsync-cmd.log /tmp/archive-error.log
 while [ -n "${1+x}" ]
 do
   if ! (rsync -avhRL --remove-source-files --temp-dir="$rsynctmp" --no-perms --omit-dir-times --stats \
-        --log-file=/tmp/archive-rsync-cmd.log --ignore-missing-args \
+        --log-file=/tmp/archive-rsync-cmd.log --log-file-format='%i %l %n%L' --ignore-missing-args \
         --files-from="$2" "$1/" "$ARCHIVE_MOUNT" &> /tmp/rsynclog || [[ "$?" = "24" ]] )
   then
     cat /tmp/archive-rsync-cmd.log /tmp/rsynclog > /tmp/archive-error.log

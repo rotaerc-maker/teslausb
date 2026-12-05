@@ -16,7 +16,7 @@ Uploads and the USB drive:
 
 Web UI:
 
-- **Restyled dashboard,** with an "Upload new clips now" button that starts a re-check at once.
+- **Restyled dashboard,** with an "Upload new clips now" button that starts a re-check at once, and an upload tile under Tools > Status while clips upload: clips and GB sent of the total, speed and time left (CIFS, NFS and rsync archives; the speed counts only what is written to the archive share on CIFS).
 - **Viewer:**
   - four layouts (front over rear, four cameras, mobile, six cameras with the pillars), each downloading only the cameras it shows, and a data saver mode that loads one camera at a time for slow links;
   - car status read from the clips' own data: Autopilot state (FSD, Autosteer, TACC or manual), gear, speed, steering angle, blinkers, brake and accelerator;

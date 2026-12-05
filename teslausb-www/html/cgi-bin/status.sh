@@ -46,6 +46,20 @@ fi
 
 read -r -d ' ' ut < /proc/uptime
 
+# upload in progress: archiveloop writes the totals, rsync logs each finished
+# file with its size. Bytes written to SMB shares (only the upload writes
+# there) give the speed; 0 when the archive isn't CIFS.
+upload=null
+if [[ -r /tmp/archive-progress ]] && pgrep -f /root/bin/archive-clips.sh > /dev/null
+then
+  read -r up_files up_bytes up_start < /tmp/archive-progress
+  read -r done_files done_bytes < <(cat /tmp/archive-rsync-cmd.log 2> /dev/null |
+    awk '$4 ~ /^[<>c]f/ {n++; b+=$5} END {print n+0, b+0}')
+  written=$(cat /proc/fs/cifs/Stats 2> /dev/null | grep -o 'Bytes written: [0-9]*' |
+    awk '{b+=$3} END {print b+0}')
+  upload="{\"files\": ${up_files:-0}, \"bytes\": ${up_bytes:-0}, \"start\": ${up_start:-0}, \"done_files\": ${done_files:-0}, \"done_bytes\": ${done_bytes:-0}, \"written\": ${written:-0}}"
+fi
+
 fan_speed=$(cat /sys/devices/platform/cooling_fan/hwmon/*/fan1_input 2>/dev/null || echo "N/A")
 
 external_5v=$(sudo -n vcgencmd pmic_read_adc EXT5V_V 2>/dev/null) && external_5v=${external_5v##*=} && external_5v=${external_5v%V} || external_5v="N/A"
@@ -72,6 +86,7 @@ Content-type: application/json
    "wifi_strength": "$wifi_strength",
    "wifi_ip": "$wifi_ip",
    "ether_ip": "$ether_ip",
-   "ether_speed": "$ether_speed"
+   "ether_speed": "$ether_speed",
+   "upload": $upload
 }
 EOF
